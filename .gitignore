@@ -1,0 +1,21 @@
+﻿################################################################################
+# This .gitignore file was automatically created by Microsoft(R) Visual Studio.
+################################################################################
+
+/.vs/BOOST/copilot-chat/da64d7fd/sessions
+/.vs/BOOST/CopilotIndices
+/.vs/BOOST/DesignTimeBuild
+/.vs/BOOST/FileContentIndex
+/.vs/BOOST/v17
+/.vs/ProjectEvaluation
+/.vs
+/ContactIntakePlugin/bin/Debug/net8.0
+/ContactIntakePlugin/obj
+bin/
+obj/
+packages/
+/GovDeliveryIntegration
+/DHS.BOOST.Plugins/AutoAssignmentCreationPlugin.cs
+/DHS.BOOST.Plugins/SetAssignmentDocSetUrlPlugin.cs
+/DHS.BOOST.Plugins/SetWorkPacakgeDocSetUrlPlugin.cs
+/DHS.BOOST.Plugins/WorkPackagePreSavePlugin.cs
