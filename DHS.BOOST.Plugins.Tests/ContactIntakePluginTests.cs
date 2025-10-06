@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Microsoft.Xrm.Sdk;
 using Moq;
-using Dhs.DOCS.Plugins;
+using DHS.BOOST.Plugins;
 
 namespace Dhs.DOCS.Plugins.Tests
 {
@@ -98,8 +98,8 @@ namespace Dhs.DOCS.Plugins.Tests
         {
             var entity = new Entity("boost_contactintake");
             entity["boost_processintake"] = true;
-            entity["boost_firstname"] = "John";
-            entity["boost_lastname"] = "Doe";
+            entity["boost_namefirst"] = "John";
+            entity["boost_namelast"] = "Doe";
             var parameters = new ParameterCollection { { "Target", entity } };
             _contextMock.SetupGet(x => x.InputParameters).Returns(parameters);
 
