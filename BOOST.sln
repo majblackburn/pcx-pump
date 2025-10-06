@@ -11,6 +11,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DHS.BOOST.Plugins", "DHS.BO
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DHS.BOOST.Plugins.Tests", "DHS.BOOST.Plugins.Tests\DHS.BOOST.Plugins.Tests.csproj", "{3942A584-A025-47DC-A1EC-A241177D80E1}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DHS.BOOST.D365.Plugins", "DHS.BOOST.D365.Plugins\DHS.BOOST.D365.Plugins.csproj", "{5D93F0EC-614C-497F-A17D-AD05BD8A0866}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -33,6 +35,10 @@ Global
 		{3942A584-A025-47DC-A1EC-A241177D80E1}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{3942A584-A025-47DC-A1EC-A241177D80E1}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{3942A584-A025-47DC-A1EC-A241177D80E1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5D93F0EC-614C-497F-A17D-AD05BD8A0866}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5D93F0EC-614C-497F-A17D-AD05BD8A0866}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5D93F0EC-614C-497F-A17D-AD05BD8A0866}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5D93F0EC-614C-497F-A17D-AD05BD8A0866}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
