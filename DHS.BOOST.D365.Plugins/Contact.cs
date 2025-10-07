@@ -24,55 +24,89 @@ namespace DHS.BOOST.D365.Plugins
             if (context.InputParameters.Contains("Target") && context.InputParameters["Target"] is Entity)
             {
                 Entity thisContact = (Entity)context.InputParameters["Target"];
+                Entity thisPreContact = null;
+
                 // Ensure the target entity is of type "contact"
                 if (!(context.MessageName == "Create" || context.MessageName == "Update")
                 || !context.InputParameters.Contains("Target") || !(context.InputParameters["Target"] is Entity))
                     return;
 
-                if (context.MessageName == "Update")
+                if (context.MessageName == "Create")
                 {
+                    string primaryEmail = thisContact.Contains("emailaddress1") ? thisContact.GetAttributeValue<string>("emailaddress1") : null;
+                    string fullname = thisContact.Contains("fullname") ? thisContact.GetAttributeValue<string>("fullname").ToString() : null;
+                    EntityReference organizationid = thisContact.Contains("boost_organizationid") ? thisContact.GetAttributeValue<EntityReference>("boost_organizationid") : null;
+
+                    //create email address
+                    if (!string.IsNullOrEmpty(primaryEmail))//Create new Email Address
+                    {
+                        Entity newEmail = new Entity("boost_emailaddress");
+                        newEmail["boost_contactid"] = new EntityReference("contact", thisContact.Id);
+                        newEmail["boost_emailaddress"] = primaryEmail;
+                        newEmail["boost_name"] = primaryEmail;
+                        Guid nemwEmailGuid = service.Create(newEmail);
+                        tracer.Trace($"Created contact {nemwEmailGuid} for:" + fullname);
+                    }
+
+                    //create contact affliation
+                    if (organizationid != null)//Create new Contact Affiliation
+                    {
+                        Entity newContactAffiliation = new Entity("boost_contactaffiliation");
+                        newContactAffiliation["boost_contactid"] = new EntityReference("contact", thisContact.Id);
+                        newContactAffiliation["boost_organizationid"] = new EntityReference(organizationid.LogicalName, organizationid.Id);
+                        Guid newContactAffiliationGuid = service.Create(newContactAffiliation);
+                        tracer.Trace($"Created New Contact Affiliation {newContactAffiliationGuid} for Contact: " + fullname);
+                    }
+                }
+                else if (context.MessageName == "Update")
+                {
+                    //Only create new records if email or organization changed
+
                     if (context.PostEntityImages.Contains("postimage"))
                         thisContact = context.PostEntityImages["postimage"];
                     else
                         throw new InvalidPluginExecutionException("Update processing requires a Post Image for Contact.");
-                }
 
-                string primaryEmail = thisContact.Contains("emailaddress1") ? thisContact.GetAttributeValue<string>("emailaddress1") : null;
-                string fullname = thisContact.Contains("fullname") ? thisContact.GetAttributeValue<string>("fullname").ToString() : null;
-                EntityReference organizationid = thisContact.Contains("boost_organizationid") ? thisContact.GetAttributeValue<EntityReference>("boost_organizationid") : null;
+                    if (context.PreEntityImages.Contains("preimage"))
+                        thisPreContact = context.PreEntityImages["preimage"];
+                    else
+                        throw new InvalidPluginExecutionException("Update processing requires a Pre Image for Contact.");
 
-                if (fullname == null)
-                {
-                    //retrieve fullname for trace log
-                    ColumnSet columnsToRetrieve = new ColumnSet("fullname");
-                    Entity thisContactRecord = service.Retrieve("contact", thisContact.Id, columnsToRetrieve);
+                    string primaryEmail = thisContact.Contains("emailaddress1") ? thisContact.GetAttributeValue<string>("emailaddress1") : null;
+                    string fullname = thisContact.Contains("fullname") ? thisContact.GetAttributeValue<string>("fullname").ToString() : null;
+                    EntityReference organizationid = thisContact.Contains("boost_organizationid") ? thisContact.GetAttributeValue<EntityReference>("boost_organizationid") : null;
 
-                    if (thisContactRecord != null)
+                    string pre_primaryEmail = thisPreContact.Contains("emailaddress1") ? thisPreContact.GetAttributeValue<string>("emailaddress1") : null;
+                    EntityReference pre_organizationid = thisPreContact.Contains("boost_organizationid") ? thisPreContact.GetAttributeValue<EntityReference>("boost_organizationid") : null;
+
+                    //create email address
+                    if (!string.IsNullOrEmpty(primaryEmail) && (pre_primaryEmail!= primaryEmail))//Create new Email Address
                     {
-                        fullname = thisContactRecord.GetAttributeValue<string>("fullname");
+                        Entity newEmail = new Entity("boost_emailaddress");
+                        newEmail["boost_contactid"] = new EntityReference("contact", thisContact.Id);
+                        newEmail["boost_emailaddress"] = primaryEmail;
+                        newEmail["boost_name"] = primaryEmail;
+                        Guid nemwEmailGuid = service.Create(newEmail);
+                        tracer.Trace($"Created contact {nemwEmailGuid} for:" + fullname);
                     }
-                }
+                    else
+                    {
+                        tracer.Trace("Email is not changed");
+                    }
 
-                //create email address
-                if (!string.IsNullOrEmpty(primaryEmail))//Create new Email Address
-                {
-
-                    Entity newEmail = new Entity("boost_emailaddress");
-                    newEmail["boost_contactid"] = new EntityReference("contact", thisContact.Id);
-                    newEmail["boost_emailaddress"] = primaryEmail;
-                    newEmail["boost_name"] = primaryEmail;
-                    Guid nemwEmailGuid = service.Create(newEmail);
-                    tracer.Trace($"Created contact {nemwEmailGuid} for:" + fullname);
-                }
-
-                //create contact affliation
-                if (organizationid!=null)//Create new Contact Affiliation
-                {
-                    Entity newContactAffiliation = new Entity("boost_contactaffiliation");
-                    newContactAffiliation["boost_contactid"] = new EntityReference("contact", thisContact.Id);
-                    newContactAffiliation["boost_organizationid"] = new EntityReference(organizationid.LogicalName, organizationid.Id);
-                    Guid newContactAffiliationGuid = service.Create(newContactAffiliation);
-                    tracer.Trace($"Created New Contact Affiliation {newContactAffiliationGuid} for Contact: " + fullname);
+                    //create contact affliation
+                    if (organizationid != null && !organizationid.Equals(pre_organizationid))//Create new Contact Affiliation
+                    {
+                        Entity newContactAffiliation = new Entity("boost_contactaffiliation");
+                        newContactAffiliation["boost_contactid"] = new EntityReference("contact", thisContact.Id);
+                        newContactAffiliation["boost_organizationid"] = new EntityReference(organizationid.LogicalName, organizationid.Id);
+                        Guid newContactAffiliationGuid = service.Create(newContactAffiliation);
+                        tracer.Trace($"Created New Contact Affiliation {newContactAffiliationGuid} for Contact: " + fullname);
+                    }
+                    else
+                    {
+                        tracer.Trace("Organization is not changed");
+                    }
                 }
                 return;
             }
