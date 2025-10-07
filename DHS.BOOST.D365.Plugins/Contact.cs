@@ -1,6 +1,7 @@
 ﻿using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Query;
 using System;
+using System.Collections.Generic;
 
 namespace DHS.BOOST.D365.Plugins
 {
@@ -54,6 +55,8 @@ namespace DHS.BOOST.D365.Plugins
                         Entity newContactAffiliation = new Entity("boost_contactaffiliation");
                         newContactAffiliation["boost_contactid"] = new EntityReference("contact", thisContact.Id);
                         newContactAffiliation["boost_organizationid"] = new EntityReference(organizationid.LogicalName, organizationid.Id);
+                        string orgName = GetEntityName(organizationid);
+                        newContactAffiliation["boost_name"] =fullname + " - " + orgName;
                         Guid newContactAffiliationGuid = service.Create(newContactAffiliation);
                         tracer.Trace($"Created New Contact Affiliation {newContactAffiliationGuid} for Contact: " + fullname);
                     }
@@ -100,6 +103,9 @@ namespace DHS.BOOST.D365.Plugins
                         Entity newContactAffiliation = new Entity("boost_contactaffiliation");
                         newContactAffiliation["boost_contactid"] = new EntityReference("contact", thisContact.Id);
                         newContactAffiliation["boost_organizationid"] = new EntityReference(organizationid.LogicalName, organizationid.Id);
+                        string orgName = GetEntityName(organizationid);
+                        newContactAffiliation["boost_name"] = fullname + " - " + orgName;
+                        tracer.Trace("boost_name="+fullname + " - " + orgName);
                         Guid newContactAffiliationGuid = service.Create(newContactAffiliation);
                         tracer.Trace($"Created New Contact Affiliation {newContactAffiliationGuid} for Contact: " + fullname);
                     }
@@ -110,6 +116,20 @@ namespace DHS.BOOST.D365.Plugins
                 }
                 return;
             }
+        }
+        private String GetEntityName(EntityReference record)
+        {
+            //retrieve Name for trace log
+            ColumnSet columnsToRetrieve = new ColumnSet("name");
+            Entity orgRecord = service.Retrieve(record.LogicalName, record.Id, columnsToRetrieve);
+            string name = null;
+
+            if (orgRecord != null)
+            {
+                name = orgRecord.Contains("name") ? orgRecord.GetAttributeValue<string>("name") : null;
+            }
+            tracer.Trace("Get record Name: " + name);
+            return name;
         }
     }
 }
