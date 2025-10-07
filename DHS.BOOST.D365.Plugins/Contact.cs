@@ -91,7 +91,7 @@ namespace DHS.BOOST.D365.Plugins
                     }
                     else
                     {
-                        tracer.Trace("Email is not changed");
+                        tracer.Trace("Email is not changed or is blank");
                     }
 
                     //create contact affliation
@@ -105,7 +105,7 @@ namespace DHS.BOOST.D365.Plugins
                     }
                     else
                     {
-                        tracer.Trace("Organization is not changed");
+                        tracer.Trace("Organization is not changed or is blank");
                     }
                 }
                 return;
