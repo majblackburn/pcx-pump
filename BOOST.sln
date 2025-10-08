@@ -3,15 +3,13 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.14.36310.24
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GovDeliveryIntegration", "GovDeliveryIntegration\GovDeliveryIntegration.csproj", "{93B2B0D0-5A40-42B4-8D75-8F70E1842D9D}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ContactIntakePlugin", "ContactIntakePlugin\ContactIntakePlugin.csproj", "{F69BD2AB-1E3B-4866-A04A-C009C3F5A6F2}"
-EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DHS.BOOST.Plugins", "DHS.BOOST.Plugins\DHS.BOOST.Plugins.csproj", "{21F8D8FA-D224-49B4-BC56-E80854927993}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DHS.BOOST.Plugins.Tests", "DHS.BOOST.Plugins.Tests\DHS.BOOST.Plugins.Tests.csproj", "{3942A584-A025-47DC-A1EC-A241177D80E1}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DHS.BOOST.D365.Plugins", "DHS.BOOST.D365.Plugins\DHS.BOOST.D365.Plugins.csproj", "{5D93F0EC-614C-497F-A17D-AD05BD8A0866}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DHS.BOOST.SetName", "PCX.ProAlert.Plugins.Custom.SetName\DHS.BOOST.SetName.csproj", "{CD371658-171B-46F6-8D63-A8CB3DA15365}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -19,14 +17,6 @@ Global
 		Release|Any CPU = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
-		{93B2B0D0-5A40-42B4-8D75-8F70E1842D9D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{93B2B0D0-5A40-42B4-8D75-8F70E1842D9D}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{93B2B0D0-5A40-42B4-8D75-8F70E1842D9D}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{93B2B0D0-5A40-42B4-8D75-8F70E1842D9D}.Release|Any CPU.Build.0 = Release|Any CPU
-		{F69BD2AB-1E3B-4866-A04A-C009C3F5A6F2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{F69BD2AB-1E3B-4866-A04A-C009C3F5A6F2}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{F69BD2AB-1E3B-4866-A04A-C009C3F5A6F2}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{F69BD2AB-1E3B-4866-A04A-C009C3F5A6F2}.Release|Any CPU.Build.0 = Release|Any CPU
 		{21F8D8FA-D224-49B4-BC56-E80854927993}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{21F8D8FA-D224-49B4-BC56-E80854927993}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{21F8D8FA-D224-49B4-BC56-E80854927993}.Release|Any CPU.ActiveCfg = Release|Any CPU
@@ -39,6 +29,10 @@ Global
 		{5D93F0EC-614C-497F-A17D-AD05BD8A0866}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{5D93F0EC-614C-497F-A17D-AD05BD8A0866}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{5D93F0EC-614C-497F-A17D-AD05BD8A0866}.Release|Any CPU.Build.0 = Release|Any CPU
+		{CD371658-171B-46F6-8D63-A8CB3DA15365}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{CD371658-171B-46F6-8D63-A8CB3DA15365}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{CD371658-171B-46F6-8D63-A8CB3DA15365}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{CD371658-171B-46F6-8D63-A8CB3DA15365}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
