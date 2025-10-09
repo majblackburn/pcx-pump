@@ -30,11 +30,12 @@ namespace DHS.BOOST.D365.Plugins
                 Entity thisContact = (Entity)context.InputParameters["Target"];
                 Entity thisPreContact = null;
 
-                // Ensure the target entity is of type "contact"
+                // Support only for Create or Update message
                 if (!(context.MessageName == "Create" 
                     || context.MessageName == "Update"))
                     return;
 
+                // Ensure the target entity is of type "contact"
                 if (thisContact.LogicalName != "contact") 
                     throw new InvalidPluginExecutionException("This plugin must only be registered on Contact");
 
@@ -72,16 +73,15 @@ namespace DHS.BOOST.D365.Plugins
                     else if (context.MessageName == "Update")
                     {
                         //Only create new records if email or organization is changed
-
-                        if (context.PostEntityImages.Contains("image"))
-                            thisContact = context.PostEntityImages["image"];
-                        else
-                            throw new InvalidPluginExecutionException("Update processing requires a Post Image for Contact.");
-
+                        //Make sure Pre and Post Images are available
                         if (context.PreEntityImages.Contains("image"))
                             thisPreContact = context.PreEntityImages["image"];
                         else
                             throw new InvalidPluginExecutionException("Update processing requires a Pre Image for Contact.");
+                        if (context.PostEntityImages.Contains("image"))
+                            thisContact = context.PostEntityImages["image"];
+                        else
+                            throw new InvalidPluginExecutionException("Update processing requires a Post Image for Contact.");
 
                         string pre_primaryEmail = SafeGetAttribute<string>(thisPreContact, "emailaddress1");
                         EntityReference pre_organizationid = SafeGetAttribute<EntityReference>(thisPreContact, "boost_organizationid");
