@@ -110,8 +110,8 @@ namespace DHS.BOOST.Plugins.Tests
 
             // Act
             plugin.Execute(_serviceProviderMock.Object);
-            // Assert
 
+            // Assert
             _serviceMock.Verify(x => x.Create(It.IsAny<Entity>()), Times.Never);
         }
     }
