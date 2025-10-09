@@ -6,6 +6,7 @@ using System.Collections.Generic;
 namespace DHS.BOOST.D365.Plugins
 {
     /// <summary>
+    /// Register on Create and Update of Contact
     /// This plugin is to create new Contact Email Address and Contact Affiliation records when a Contact is created or updated.
     /// </summary>
     public class Contact : IPlugin
@@ -28,16 +29,27 @@ namespace DHS.BOOST.D365.Plugins
                 Entity thisPreContact = null;
 
                 // Ensure the target entity is of type "contact"
-                if (!(context.MessageName == "Create" || context.MessageName == "Update")
-                || !context.InputParameters.Contains("Target") || !(context.InputParameters["Target"] is Entity))
+                if (!(context.MessageName == "Create" 
+                    || context.MessageName == "Update")                
+                    || !context.InputParameters.Contains("Target") 
+                    || !(context.InputParameters["Target"] is Entity))
                     return;
+
+                if (thisContact.LogicalName != "contact") 
+                    throw new InvalidPluginExecutionException("This plugin must only be registered on Contact");
+
+                    string primaryEmail = thisContact.Contains("emailaddress1") 
+                        ? thisContact.GetAttributeValue<string>("emailaddress1") 
+                        : null;
+                    string fullname = thisContact.Contains("fullname") 
+                        ? thisContact.GetAttributeValue<string>("fullname").ToString()
+                        : null;
+                    EntityReference organizationid = thisContact.Contains("boost_organizationid") 
+                        ? thisContact.GetAttributeValue<EntityReference>("boost_organizationid") 
+                        : null;
 
                 if (context.MessageName == "Create")
                 {
-                    string primaryEmail = thisContact.Contains("emailaddress1") ? thisContact.GetAttributeValue<string>("emailaddress1") : null;
-                    string fullname = thisContact.Contains("fullname") ? thisContact.GetAttributeValue<string>("fullname").ToString() : null;
-                    EntityReference organizationid = thisContact.Contains("boost_organizationid") ? thisContact.GetAttributeValue<EntityReference>("boost_organizationid") : null;
-
                     //create email address
                     if (!string.IsNullOrEmpty(primaryEmail))//Create new Email Address
                     {
@@ -46,7 +58,7 @@ namespace DHS.BOOST.D365.Plugins
                         newEmail["boost_emailaddress"] = primaryEmail;
                         newEmail["boost_name"] = primaryEmail;
                         Guid nemwEmailGuid = service.Create(newEmail);
-                        tracer.Trace($"Created contact {nemwEmailGuid} for:" + fullname);
+                        tracer.Trace($"Created contact {nemwEmailGuid} for: " + fullname);
                     }
 
                     //create contact affliation
@@ -74,10 +86,6 @@ namespace DHS.BOOST.D365.Plugins
                         thisPreContact = context.PreEntityImages["preimage"];
                     else
                         throw new InvalidPluginExecutionException("Update processing requires a Pre Image for Contact.");
-
-                    string primaryEmail = thisContact.Contains("emailaddress1") ? thisContact.GetAttributeValue<string>("emailaddress1") : null;
-                    string fullname = thisContact.Contains("fullname") ? thisContact.GetAttributeValue<string>("fullname").ToString() : null;
-                    EntityReference organizationid = thisContact.Contains("boost_organizationid") ? thisContact.GetAttributeValue<EntityReference>("boost_organizationid") : null;
 
                     string pre_primaryEmail = thisPreContact.Contains("emailaddress1") ? thisPreContact.GetAttributeValue<string>("emailaddress1") : null;
                     EntityReference pre_organizationid = thisPreContact.Contains("boost_organizationid") ? thisPreContact.GetAttributeValue<EntityReference>("boost_organizationid") : null;
@@ -126,10 +134,15 @@ namespace DHS.BOOST.D365.Plugins
 
             if (orgRecord != null)
             {
-                name = orgRecord.Contains("name") ? orgRecord.GetAttributeValue<string>("name") : null;
+                name = SafeGetAttribute <string>(orgRecord, "name");// ? orgRecord.GetAttributeValue<string>("name") : null;
             }
             tracer.Trace("Get record Name: " + name);
             return name;
+        }
+
+        private T SafeGetAttribute<T>(Entity e, string field)
+        {
+            return e.Contains(field) ? e.GetAttributeValue<T>(field) : default(T);
         }
     }
 }
