@@ -32,9 +32,7 @@ namespace DHS.BOOST.D365.Plugins
 
                 // Ensure the target entity is of type "contact"
                 if (!(context.MessageName == "Create" 
-                    || context.MessageName == "Update")                
-                    || !context.InputParameters.Contains("Target") 
-                    || !(context.InputParameters["Target"] is Entity))
+                    || context.MessageName == "Update"))
                     return;
 
                 if (thisContact.LogicalName != "contact") 
