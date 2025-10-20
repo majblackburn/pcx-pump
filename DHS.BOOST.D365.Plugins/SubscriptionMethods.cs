@@ -5,10 +5,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using static DHS.BOOST.D365.Plugins.Subscription;
+using static DHS.BOOST.D365.Plugins.ContactAffiliation;
 
 namespace DHS.BOOST.D365.Plugins
-{        
+{
     /// <summary>
     /// Provides subscription helper methods. All methods receive IOrganizationService via parameter injection.
     ///internal Adjust logical names and attribute names to match your CRM schema.
@@ -36,111 +36,34 @@ namespace DHS.BOOST.D365.Plugins
         /// </summary>
         /// <summary>
         /// Returns product Entities that are default for the organization.
-        /// Implementation now uses boost_is* attribute matching on organization and product entities
-        /// (no intersect entity).
-        /// Caller must supply orgService.
+        /// Return a static list for now; TODO: in future this may be driven by organization attributes.
         /// </summary>
         public IEnumerable<Entity> GetOrgDefaultProducts(EntityReference organizationRef, IOrganizationService orgService)
         {
             if (organizationRef == null) throw new ArgumentNullException(nameof(organizationRef));
             if (orgService == null) throw new ArgumentNullException(nameof(orgService));
 
-            // Retrieve the organization and get matched true products
-            var orgEntity = orgService.Retrieve(organizationRef.LogicalName, organizationRef.Id, new ColumnSet(true));
-            GetProductsByOrgBoostFlags(orgEntity, orgService, out var matchedTrue, out var _);
-            return matchedTrue ?? Enumerable.Empty<Entity>();
-        }
-        /// <summary>
-        /// Return two collections of products:
-        /// - matchedTrue: products that match all organization boost flags that are true (product.<flag> == true for each org true flag)
-        /// - matchedFalse: products that match all organization boost flags that are false (product.<flag> == false for each org false flag)
-        ///
-        /// A product may appear in both collections if it satisfies both sets of conditions.
-        /// </summary>
-        public void GetProductsByOrgBoostFlags(EntityReference organizationRef, IOrganizationService orgService, out IEnumerable<Entity> matchedTrue, out IEnumerable<Entity> matchedFalse)
-        {
-            if (organizationRef == null) throw new ArgumentNullException(nameof(organizationRef));
-            if (orgService == null) throw new ArgumentNullException(nameof(orgService));
-
-            var orgEntity = orgService.Retrieve(organizationRef.LogicalName, organizationRef.Id, new ColumnSet(true));
-            GetProductsByOrgBoostFlags(orgEntity, orgService, out matchedTrue, out matchedFalse);
-        }
-
-        /// <summary>
-        /// Overload that accepts a pre-retrieved organization entity to avoid an extra Retrieve call.
-        /// </summary>
-        public void GetProductsByOrgBoostFlags(Entity organizationEntity, IOrganizationService orgService, out IEnumerable<Entity> matchedTrue, out IEnumerable<Entity> matchedFalse)
-        {
-            if (organizationEntity == null) throw new ArgumentNullException(nameof(organizationEntity));
-            if (orgService == null) throw new ArgumentNullException(nameof(orgService));
-
-            // Find org attributes that follow the boost_is* pattern
-            var boostAttributes = organizationEntity.Attributes
-                .Where(kv => kv.Key.StartsWith("boost_is", StringComparison.OrdinalIgnoreCase))
-                .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.OrdinalIgnoreCase);
-
-            var trueFlags = new List<string>();
-            var falseFlags = new List<string>();
-
-            foreach (var kv in boostAttributes)
+            //set up a static list of default products for now
+            var defaultProductIds = new List<Guid>
             {
-                var key = kv.Key;
-                var value = kv.Value;
+                new Guid("e62f54d1-22a9-f011-bbd3-001dd8096189"), // TODO with linked attributes
+                new Guid("e731bc84-20a9-f011-bbd3-001dd8069576"),
+                new Guid("33333333-3333-3333-3333-333333333333")
+            };
 
-                // Treat boolean true/false and OptionSetValue (non-zero = true) as valid
-                if (value is bool b)
+            // Convert GUIDs to lightweight Entity instances representing the products.
+            // We set the Id and also the product id attribute to keep the entity consistent if callers inspect attributes.
+            var productEntities = defaultProductIds
+                .Select(id =>
                 {
-                    if (b) trueFlags.Add(key); else falseFlags.Add(key);
-                }
-                else if (value is OptionSetValue osv)
-                {
-                    if (osv.Value != 0) trueFlags.Add(key); else falseFlags.Add(key);
-                }
-                else if (value is int i)
-                {
-                    if (i != 0) trueFlags.Add(key); else falseFlags.Add(key);
-                }
-                // else ignore unsupported types
-            }
+                    var e = new Entity(ProductEntityName) { Id = id };
+                    e[ProductIdAttribute] = id;
+                    return e;
+                })
+                .ToList();
 
-            matchedTrue = Enumerable.Empty<Entity>();
-            matchedFalse = Enumerable.Empty<Entity>();
-
-            // Query products matching all true flags (AND)
-            if (trueFlags.Any())
-            {
-                var trueQuery = new QueryExpression(ProductEntityName)
-                {
-                    ColumnSet = new ColumnSet(true),
-                    Criteria = new FilterExpression(LogicalOperator.And)
-                };
-
-                foreach (var flag in trueFlags)
-                {
-                    trueQuery.Criteria.AddCondition(new ConditionExpression(flag, ConditionOperator.Equal, true));
-                }
-
-                matchedTrue = orgService.RetrieveMultiple(trueQuery).Entities;
-            }
-
-            // Query products matching all false flags (AND)
-            if (falseFlags.Any())
-            {
-                var falseQuery = new QueryExpression(ProductEntityName)
-                {
-                    ColumnSet = new ColumnSet(true),
-                    Criteria = new FilterExpression(LogicalOperator.And)
-                };
-
-                foreach (var flag in falseFlags)
-                {
-                    falseQuery.Criteria.AddCondition(new ConditionExpression(flag, ConditionOperator.Equal, false));
-                }
-
-                matchedFalse = orgService.RetrieveMultiple(falseQuery).Entities;
-            }
+            return productEntities;
         }
-
 
         /// <summary>
         /// Given a contact or address EntityReference and a collection of product Entities, creates a Subscription record for each product.
@@ -160,13 +83,13 @@ namespace DHS.BOOST.D365.Plugins
                 {
                     subscription[SubscriptionContactField] = contactOrAddressRef;
                 }
-                else
+                else //todo: support email address later
                 {
-                    subscription[SubscriptionAddressField] = contactOrAddressRef;
+                    // Assume it's an address and get the corresponding ContactId
                 }
 
                 // Optional: set start date
-                subscription[SubscriptionStartDateField] = DateTime.UtcNow;
+                subscription[SubscriptionStartDateField] = DateTime.UtcNow;//todo:How to setup start date? and End date?
 
                 orgService.Create(subscription);
             }

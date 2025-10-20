@@ -10,7 +10,7 @@ namespace DHS.BOOST.D365.Plugins
     ///This Plugin is used to create Subscription records based on affiliation record create, update.
     ///Based on the organization's default products, create subscriptions for the contact.
     /// </summary>
-    public class Subscription : IPlugin
+    public class ContactAffiliation : IPlugin
     {
         private IPluginExecutionContext context;
         private IOrganizationService service;
@@ -85,7 +85,7 @@ namespace DHS.BOOST.D365.Plugins
             }
 
             // attributes to capture
-            var attrs = CaptureAttributes(postImage, new[] { "boost_name", "boost_orgnizationid", "boost_contactid" });
+            var attrs = CaptureAttributes(postImage, new[] { "boost_name", "boost_organizationid", "boost_contactid" });
             tracing.Trace($"Create - captured attributes: {FormatDictionary(attrs)}");
 
             // TODO: add business logic (audit, downstream sync, etc.)
@@ -143,7 +143,7 @@ namespace DHS.BOOST.D365.Plugins
             }
 
             // Capture the interesting attributes
-            var attributeNames = new[] { "boost_name", "boost_orgnizationid", "boost_contactid" };
+            var attributeNames = new[] { "boost_name", "boost_organizationid", "boost_contactid" };
             var before = preImage != null ? CaptureAttributes(preImage, attributeNames) : null;
             var after = postImage != null ? CaptureAttributes(postImage, attributeNames) : null;
 
@@ -189,7 +189,7 @@ namespace DHS.BOOST.D365.Plugins
                 try
                 {
                     tracing.Trace("Delete: PreDeletionImage not supplied; attempting Retrieve before delete.");
-                    preImage = service.Retrieve(targetRef.LogicalName, targetRef.Id, new ColumnSet("boost_name", "boost_contactid", "boost_orgnizationid"));
+                    preImage = service.Retrieve(targetRef.LogicalName, targetRef.Id, new ColumnSet("boost_name", "boost_contactid", "boost_organizationid"));
                     tracing.Trace("Delete: Retrieved record prior to deletion.");
                 }
                 catch (Exception ex)
@@ -204,7 +204,7 @@ namespace DHS.BOOST.D365.Plugins
                 return;
             }
 
-            var attrs = CaptureAttributes(preImage, new[] { "name", "accountnumber", "telephone1", "createdon", "new_externalid" });
+            var attrs = CaptureAttributes(preImage, new[] { "boost_name", "boost_organizationid", "boost_contactid" });
             tracing.Trace($"Delete - PreOperation values for account {targetRef.Id}: {FormatDictionary(attrs)}");
 
             // TODO: archive the values, call external system, prevent deletion, etc.
@@ -303,6 +303,6 @@ namespace DHS.BOOST.D365.Plugins
         }
 
 
-     
+
     }
 }
