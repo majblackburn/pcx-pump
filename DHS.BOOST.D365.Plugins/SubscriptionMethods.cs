@@ -5,7 +5,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using static DHS.BOOST.D365.Plugins.ContactAffiliation;
 
 namespace DHS.BOOST.D365.Plugins
 {
@@ -19,11 +18,7 @@ namespace DHS.BOOST.D365.Plugins
         private const string ProductEntityName = "boost_product";
         private const string ProductIdAttribute = "boost_productid";
 
-        //private const string OrgProductLinkEntity = "new_organizationproduct";
-        //private const string OrgProductOrgField = "new_organizationid";
-        //private const string OrgProductProductField = "new_productid";
-
-        private const string SubscriptionEntityName = SubscriptionMethodsAccessor.SubscriptionEntityLogicalName;
+        private const string SubscriptionEntityName = "boost_subscription";
         private const string SubscriptionProductField = "boost_productid";
         private const string SubscriptionContactField = "boost_contactid";
         private const string SubscriptionAddressField = "boost_emailaddressid";
@@ -36,9 +31,15 @@ namespace DHS.BOOST.D365.Plugins
         /// </summary>
         /// <summary>
         /// Returns product Entities that are default for the organization.
+
         /// Return a static list for now; TODO: in future this may be driven by organization attributes.
+
+        /// Implementation now uses boost_is* attribute matching on organization and product entities
+        /// (no intersect entity).
+        /// Caller must supply orgService.
+
         /// </summary>
-        public IEnumerable<Entity> GetOrgDefaultProducts(EntityReference organizationRef, IOrganizationService orgService)
+        public static IEnumerable<Entity> GetOrgDefaultProducts(EntityReference organizationRef, IOrganizationService orgService, ITracingService tracing)
         {
             if (organizationRef == null) throw new ArgumentNullException(nameof(organizationRef));
             if (orgService == null) throw new ArgumentNullException(nameof(orgService));
@@ -46,9 +47,13 @@ namespace DHS.BOOST.D365.Plugins
             //set up a static list of default products for now
             var defaultProductIds = new List<Guid>
             {
-                new Guid("e62f54d1-22a9-f011-bbd3-001dd8096189"), // TODO with linked attributes
-                new Guid("e731bc84-20a9-f011-bbd3-001dd8069576"),
-                new Guid("33333333-3333-3333-3333-333333333333")
+                
+                new Guid("a93510d2-e8ad-f011-bbd3-6045bd03ade1"),
+                new Guid("2fec06b2-e8ad-f011-bbd2-00224804f0c4")
+                
+                //new Guid("e62f54d1-22a9-f011-bbd3-001dd8096189"), // TODO with linked attributes
+                //new Guid("e731bc84-20a9-f011-bbd3-001dd8069576"),
+                //new Guid("33333333-3333-3333-3333-333333333333")
             };
 
             // Convert GUIDs to lightweight Entity instances representing the products.
@@ -65,40 +70,14 @@ namespace DHS.BOOST.D365.Plugins
             return productEntities;
         }
 
+    
         /// <summary>
         /// Given a contact or address EntityReference and a collection of product Entities, creates a Subscription record for each product.
         /// </summary>
-        public void CreateSubscriptions(EntityReference contactOrAddressRef, IEnumerable<Entity> products, IOrganizationService orgService)
-        {
-            if (contactOrAddressRef == null) throw new ArgumentNullException(nameof(contactOrAddressRef));
-            if (products == null) throw new ArgumentNullException(nameof(products));
-            if (orgService == null) throw new ArgumentNullException(nameof(orgService));
-
-            foreach (var product in products)
-            {
-                var subscription = new Entity(SubscriptionEntityName);
-                subscription[SubscriptionProductField] = product.ToEntityReference();
-
-                if (contactOrAddressRef.LogicalName == "contact")
-                {
-                    subscription[SubscriptionContactField] = contactOrAddressRef;
-                }
-                else //todo: support email address later
-                {
-                    // Assume it's an address and get the corresponding ContactId
-                }
-
-                // Optional: set start date
-                subscription[SubscriptionStartDateField] = DateTime.UtcNow;//todo:How to setup start date? and End date?
-
-                orgService.Create(subscription);
-            }
-        }
-
-        /// <summary>
+ /// <summary>
         /// Given a Contact or Address EntityReference, finds all related subscriptions and deactivates them (calls DisableSubscription).
         /// </summary>
-        public void DisableContactAddress(EntityReference contactOrAddressRef, IOrganizationService orgService)
+        public static void DisableContactAddress(EntityReference contactOrAddressRef, IOrganizationService orgService, ITracingService tracing)
         {
             if (contactOrAddressRef == null) throw new ArgumentNullException(nameof(contactOrAddressRef));
             if (orgService == null) throw new ArgumentNullException(nameof(orgService));
@@ -121,14 +100,53 @@ namespace DHS.BOOST.D365.Plugins
             var subs = orgService.RetrieveMultiple(qe).Entities;
             foreach (var sub in subs)
             {
-                DisableSubscription(sub.Id, orgService);
+                DisableSubscription(sub.Id, orgService,tracing);
+            }
+        }
+       public static void CreateSubscriptions(string traceName, EntityReference contactOrAddressRef, EntityReference orgRef, 
+           EntityReference emailRef, IOrganizationService orgService, ITracingService tracing)
+        {
+
+            if (contactOrAddressRef == null) throw new ArgumentNullException(nameof(contactOrAddressRef));
+            if (orgRef == null) throw new ArgumentNullException(nameof(orgRef));
+            if (orgService == null) throw new ArgumentNullException(nameof(orgService));
+
+            tracing.Trace("Creating subscriptions:  " + SubscriptionEntityName);
+
+            var products = GetOrgDefaultProducts(orgRef, orgService, tracing);
+            tracing.Trace($"Retreived total products: {products.Count()}");
+
+            foreach (var product in products)
+            {
+                var subscription = new Entity(SubscriptionEntityName);
+                subscription[SubscriptionProductField] = product.ToEntityReference();
+
+                if (contactOrAddressRef.LogicalName == "contact")
+                {
+                    subscription[SubscriptionContactField] = contactOrAddressRef;
+                }
+                if (emailRef.LogicalName == "boost_emailaddress")
+                {
+                    subscription[SubscriptionAddressField] = emailRef;
+                }
+
+                // Optional: set start date
+                //subscription[SubscriptionStartDateField] = DateTime.UtcNow;//todo:How to setup start date? and End date?
+
+
+                // Optional: set start date
+                subscription[SubscriptionStartDateField] = DateTime.UtcNow;
+
+                orgService.Create(subscription);
+                tracing.Trace($"Created subscription for product {product.Id} for {traceName}");
             }
         }
 
+        
         /// <summary>
         /// Deactivates a subscription by setting actual end date and transitioning state/status to inactive.
         /// </summary>
-        public void DisableSubscription(Guid subscriptionId, IOrganizationService orgService)
+        public static void DisableSubscription(Guid subscriptionId, IOrganizationService orgService, ITracingService tracing)
         {
             if (subscriptionId == Guid.Empty) throw new ArgumentNullException(nameof(subscriptionId));
             if (orgService == null) throw new ArgumentNullException(nameof(orgService));
