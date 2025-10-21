@@ -10,8 +10,6 @@ namespace DHS.BOOST.D365.Plugins
 {
     public class EmailAddress : IPlugin
     {
-        
-        private const string IdOutputParameterName = "id";
         private const string LogicalNameToHandle = "boost_emailaddress";
         private const string PreImageName = "Image";
         private const string PostImageName = "Image";
@@ -145,14 +143,8 @@ namespace DHS.BOOST.D365.Plugins
                 return;
             }
 
-
-            // TODO: archive the values, call external system, prevent deletion, etc.
-
-
-            //disable related subscriptions
-            //get related list of subscriptions and deactivate them
-            IEnumerable<Entity> activeSubscriptions = SubscriptionMethods.GetActiveSubscriptions(new EntityReference("boost_emailaddress", preImage.Id), service, tracing);
-            SubscriptionMethods.DisableSubscriptions(activeSubscriptions, service, tracing);
+            //disable all related subscriptions.
+            SubscriptionMethods.DisableSubscription(preImage.Id, service, tracing);
         }
 
         private void HandleSetState(IPluginExecutionContext context, IOrganizationService service, ITracingService tracing, Entity preImage, Entity postImage)
@@ -209,7 +201,7 @@ namespace DHS.BOOST.D365.Plugins
             }
 
             //disable related subscriptions if deactivated is status is changed to Deactivated
-            SubscriptionMethods.DisableContactAddress(entityMoniker, service, tracing);
+            SubscriptionMethods.DisableSubscription(preImage.Id, service, tracing);
         }
 
     }

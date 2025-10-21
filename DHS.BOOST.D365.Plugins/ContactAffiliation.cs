@@ -12,9 +12,6 @@ namespace DHS.BOOST.D365.Plugins
     /// </summary>
     public class ContactAffiliation : IPlugin
     {
-        private IPluginExecutionContext context;
-        private IOrganizationService service;
-        private ITracingService tracer;
         private const string TestContactAffiliation = "boost_testcontactaffiliation";
         public void Execute(IServiceProvider serviceProvider)
         {
@@ -62,30 +59,7 @@ namespace DHS.BOOST.D365.Plugins
             }
         }
 
-        /*
-         PSEUDOCODE / PLAN (detailed):
-         - In HandleCreate we have access to a PostEntityImage (or Target fallback) representing the created affiliation.
-         - Extract the relevant lookup attributes from the post image:
-             - boost_contactid (EntityReference)
-             - boost_organizationid (EntityReference)
-             - boost_name (string)
-         - Validate that required references exist (e.g., contact lookup).
-         - Retrieve the Contact record using the contactRef with ColumnSet("emailaddress1").
-         - Extract the `emailaddress1` string from the retrieved Contact entity.
-         - Validate the email string (non-null/non-empty) if business logic requires it.
-         - Build a new subscription Entity with logical name from SubscriptionMethodsAccessor.SubscriptionEntityLogicalName.
-         - Populate subscription attributes:
-             - set a name (prefer derived from affiliation boost_name or contact name)
-             - set lookups to contact and organization using the EntityReference values (no re-retrieve required)
-         - Call SubscriptionMethods.CreateSubscription to perform the create operation (this method will call service.Create and return the id).
-         - Trace the created subscription id and handle exceptions by tracing and rethrowing as InvalidPluginExecutionException where appropriate.
-         - Implement SubscriptionMethods.CreateSubscription as a helper that:
-             - accepts IOrganizationService, ITracingService, and the post image (or explicit attribute values)
-             - validates inputs, constructs Entity, sets attributes, calls service.Create, and returns the created Guid.
-         - Keep behavior minimal and safe: do not throw for missing optional values; only fail when mandatory lookup (contact) is missing.
-         - All new helper code placed inside this file as an internal static class to avoid external dependencies.
-        */
-
+       
         private void HandleCreate(IPluginExecutionContext context, IOrganizationService service, ITracingService tracing)
         {
             // Prefer PostEntityImage (register image name "Image") to get full created values
@@ -97,7 +71,6 @@ namespace DHS.BOOST.D365.Plugins
             }
             else if (context.InputParameters.Contains("Target") && context.InputParameters["Target"] is Entity target)
             {
-                // Target may only contain attributes set during create; use it as a fallback
                 postImage = target;
                 tracing.Trace("Create: using Target as fallback for created values.");
             }
@@ -127,9 +100,6 @@ namespace DHS.BOOST.D365.Plugins
                 tracing.Trace($"Create: failed to create subscription: {ex}");
                 throw new InvalidPluginExecutionException($"Failed to create subscription: {ex.Message}", ex);
             }
-
-            // TODO: add business logic (audit, downstream sync, etc.)
-
         }
 
         private void HandleUpdate(IPluginExecutionContext context, IOrganizationService service, ITracingService tracing)
@@ -206,7 +176,7 @@ namespace DHS.BOOST.D365.Plugins
                 tracing.Trace("Update - No changes detected for monitored attributes.");
             }
 
-            // TODO: add business logic for changes (audit, propagate changes, block update, etc.)
+            //ZZZ: compare specific fields if needed, e.g. organization or contact changed
             // Call SubscriptionMethods to create a new subscription for this affiliation
             try
             {
@@ -223,7 +193,7 @@ namespace DHS.BOOST.D365.Plugins
                 throw new InvalidPluginExecutionException($"Failed to create subscription: {ex.Message}", ex);
             }
         }
-
+        // TODO: Handle Delete message: not fully implemented, just captures pre-deletion values.
         private void HandleDelete(IPluginExecutionContext context, IOrganizationService service, ITracingService tracing)
         {
             // Delete should be registered in PreOperation and supply a PreImage named "PreDeletionImage"
@@ -263,12 +233,8 @@ namespace DHS.BOOST.D365.Plugins
             var attrs = CaptureAttributes(preImage, new[] { "boost_name", "boost_organizationid", "boost_contactid" });
             tracing.Trace($"Delete - PreOperation values for account {targetRef.Id}: {FormatDictionary(attrs)}");
 
-            // TODO: archive the values, call external system, prevent deletion, etc.
-            // Example to prevent deletion:
-            // if (attrs.TryGetValue("new_externalid", out var ext) && !string.IsNullOrEmpty(ext))
-            // {
-            //     throw new InvalidPluginExecutionException("Accounts with external id cannot be deleted.");
-            // }
+            //ZZZ: find active subscriptions related to this affiliation and disable them by Org and Contactid
+            //SubscriptionMethods.DisableSubscription(targetRef.Id, service, tracing);
         }
 
         private IDictionary<string, string> CaptureAttributes(Entity e, IEnumerable<string> attributeNames)
@@ -358,17 +324,8 @@ namespace DHS.BOOST.D365.Plugins
             public const string SubscriptionEntityLogicalName = "boost_subscription"; // change to real logical name
         }
 
-        /// <summary>
-        /// Helper methods to create/manage subscription records.
-        /// Kept internal and minimal to satisfy plugin runtime requirements.
-        /// </summary>
-
-        /// <summary>
-        /// Creates a subscription record based on the provided affiliation post image.
-        /// Returns the created subscription Id.
-        /// Throws InvalidPluginExecutionException for validation failures.
-        /// </summary>
-        public static Guid CreateSubscription(IOrganizationService service, ITracingService tracing, Entity affiliationPostImage)
+        //create subscription for the affiliation
+        public void CreateSubscription(IOrganizationService service, ITracingService tracing, Entity affiliationPostImage)
         {
             if (service == null) throw new ArgumentNullException(nameof(service));
             if (tracing == null) throw new ArgumentNullException(nameof(tracing));
@@ -378,6 +335,7 @@ namespace DHS.BOOST.D365.Plugins
             var contactRef = affiliationPostImage.GetAttributeValue<EntityReference>("boost_contactid");
             var orgRef = affiliationPostImage.GetAttributeValue<EntityReference>("boost_organizationid");
             var affiliationName = affiliationPostImage.GetAttributeValue<string>("boost_name");
+            var emailRef = affiliationPostImage.GetAttributeValue<EntityReference>("boost_emailaddress");
 
             if (contactRef == null || contactRef.Id == Guid.Empty)
             {
@@ -390,79 +348,13 @@ namespace DHS.BOOST.D365.Plugins
                 throw new InvalidPluginExecutionException("Organization is required to create a subscription.");
             }
 
-            // Retrieve the Contact record to get the emailaddress1 field
-            string emailAddress = null;
-            EntityReference emailRef = null;
-            try
-            {
-                tracing.Trace($"CreateSubscription: Retrieving contact {contactRef.LogicalName}({contactRef.Id}) for emailaddress1.");
-                var contact = service.Retrieve(contactRef.LogicalName, contactRef.Id, new ColumnSet("emailaddress1"));
-                if (contact != null)
-                {
-                    emailAddress = contact.GetAttributeValue<string>("emailaddress1");
-                    tracing.Trace($"CreateSubscription: Retrieved emailaddress1='{emailAddress ?? "<null>"}'.");
-                }
-            }
-            catch (Exception ex)
-            {
-                tracing.Trace($"CreateSubscription: Failed to retrieve contact record: {ex.Message}");
-                throw new InvalidPluginExecutionException($"Failed to retrieve contact record: {ex.Message}", ex);
-            }
+            // Call CreateSubscriptions, passing the found emailRef (may be null)
+            SubscriptionMethods.CreateSubscriptions(affiliationName, emailRef, orgRef, service, tracing);
+            tracing.Trace("CreateSubscription: CreateSubscriptions returned successfully.");
 
-            if (string.IsNullOrWhiteSpace(emailAddress))
-            {
-                tracing.Trace("CreateSubscription: emailaddress1 is missing or empty on the contact; cannot create subscription.");
-                throw new InvalidPluginExecutionException("Contact emailaddress1 is required to create a subscription.");
-            }
-
-            try
-            {
-                // Query for boost_emailaddress record matching emailAddress and contact
-                tracing.Trace($"CreateSubscription: Querying boost_emailaddress where boost_emailaddress = '{emailAddress}' and boost_contactid = {contactRef.Id}.");
-
-                var query = new QueryExpression("boost_emailaddress")
-                {
-                    ColumnSet = new ColumnSet(true), // retrieve all columns or specify needed columns
-                    Criteria = new FilterExpression()
-                    {
-                        Conditions =
-                        {
-                            new ConditionExpression("boost_emailaddress", ConditionOperator.Equal, emailAddress),
-                            new ConditionExpression("boost_contactid", ConditionOperator.Equal, contactRef.Id)
-                        }
-                    },
-                    TopCount = 1
-                };
-
-                var results = service.RetrieveMultiple(query);
-                if (results != null && results.Entities != null && results.Entities.Count > 0)
-                {
-                    var emailEntity = results.Entities[0];
-                    emailRef = new EntityReference(emailEntity.LogicalName, emailEntity.Id);
-                    tracing.Trace($"CreateSubscription: Found boost_emailaddress record {emailRef.LogicalName}({emailRef.Id}).");
-                }
-                else
-                {
-                    tracing.Trace("CreateSubscription: No matching boost_emailaddress record found.");
-                }
-
-                // Call CreateSubscriptions, passing the found emailRef (may be null)
-                SubscriptionMethods.CreateSubscriptions(affiliationName, contactRef, orgRef, emailRef, service, tracing);
-                tracing.Trace("CreateSubscription: CreateSubscriptions returned successfully.");
-            }
-            catch (Exception ex)
-            {
-                tracing.Trace($"CreateSubscription: CreateSubscriptions or retrieval threw an exception: {ex}");
-                throw new InvalidPluginExecutionException($"Failed to create subscriptions: {ex.Message}", ex);
-            }
-
-            // If CreateSubscriptions creates multiple subscriptions, there's no single Guid to return.
-            // Return Guid.Empty to indicate that individual created ids are not surfaced here.
-            return Guid.Empty;
+            return;
         }
 
-        // Note: The CreateSubscriptions method is expected to exist elsewhere in the codebase with the provided signature.
-        // This file only demonstrates calling it with a prepared contact reference and a products list.
     }
 
 }

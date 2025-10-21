@@ -25,10 +25,9 @@ namespace DHS.BOOST.D365.Plugins
         private const string SubscriptionActualEndField = "boost_expectedenddate";
         private const string SubscriptionStartDateField = "boost_startdate";
 
-
+        /// Creates subscription records for all default products for the organization
         public static void CreateSubscriptions(string traceName, EntityReference contactOrAddressRef, 
-            EntityReference orgRef,
-            EntityReference emailRef, IOrganizationService orgService, ITracingService tracing)
+            EntityReference orgRef, IOrganizationService orgService, ITracingService tracing)
         {
 
             if (contactOrAddressRef == null) throw new ArgumentNullException(nameof(contactOrAddressRef));
@@ -49,17 +48,14 @@ namespace DHS.BOOST.D365.Plugins
                 {
                     subscription[SubscriptionContactField] = contactOrAddressRef;
                 }
-                if (emailRef.LogicalName == "boost_emailaddress")
+                if (contactOrAddressRef.LogicalName == "boost_emailaddress")
                 {
-                    subscription[SubscriptionAddressField] = emailRef;
+                    subscription[SubscriptionAddressField] = contactOrAddressRef;
                 }
 
                 // Optional: set start date
-                //subscription[SubscriptionStartDateField] = DateTime.UtcNow;//todo:How to setup start date? and End date?
+                subscription[SubscriptionStartDateField] = DateTime.UtcNow;//todo:How to setup start date? and End date?
 
-
-                // Optional: set start date
-                subscription[SubscriptionStartDateField] = DateTime.UtcNow;
 
                 orgService.Create(subscription);
                 tracing.Trace($"Created subscription for product {product.Id} for {traceName}");
@@ -97,7 +93,6 @@ namespace DHS.BOOST.D365.Plugins
 
             return productEntities;
         }
-
 
         /// Given a Contact or Address EntityReference, finds all related subscriptions and deactivate them.
         public static void DisableContactAddress(EntityReference contactOrAddressRef, IOrganizationService orgService, ITracingService tracing)
@@ -164,26 +159,8 @@ namespace DHS.BOOST.D365.Plugins
             }
         }
 
-        // Pseudocode / Plan:
-        // 1. Validate input parameters: entityRef != null, orgService != null.
-        // 2. Determine which subscription lookup field to use based on entityRef.LogicalName:
-        //      - "contact" => SubscriptionContactField
-        //      - "boost_emailaddress" => SubscriptionAddressField
-        //      - "boost_product" => SubscriptionProductField
-        //      - otherwise throw ArgumentException.
-        // 3. Build a QueryExpression for the subscription entity:
-        //      - Set TopCount = 1 to short-circuit when a match is found.
-        //      - Use ColumnSet with a single column (e.g., "boost_subscriptionid") or ColumnSet(false).
-        //      - Add condition: chosenLookupField == entityRef.Id
-        //      - Add condition: statecode == 0 (Active)
-        // 4. Execute RetrieveMultiple and check if any entities returned.
-        // 5. Trace relevant info and return true if any active subscription found, else false.
-        // 6. Keep method static and thread-safe; do not modify records.
-        //
-        // Implementation details:
-        // - Use ConditionOperator.Equal for lookup match and for statecode match.
-        // - Use try/catch only for tracing/logging if desired; otherwise let exceptions bubble for caller to handle.
 
+        //check if there is any active subscription for the given entity reference
         public static bool HasActiveSubscription(EntityReference entityRef, IOrganizationService orgService, ITracingService tracing)
         {
             if (entityRef == null) throw new ArgumentNullException(nameof(entityRef));
@@ -228,21 +205,7 @@ namespace DHS.BOOST.D365.Plugins
             return exists;
         }
 
-        // Plan / Pseudocode:
-        // 1. Validate inputs: entityRef and orgService must not be null. Use NullTracingService fallback if tracing is null.
-        // 2. Map entityRef.LogicalName to the subscription lookup field:
-        //      - "contact" => SubscriptionContactField
-        //      - "boost_emailaddress" => SubscriptionAddressField
-        //      - ProductEntityName ("boost_product") => SubscriptionProductField
-        //      - otherwise throw ArgumentException.
-        // 3. Build a QueryExpression against SubscriptionEntityName:
-        //      - ColumnSet = ColumnSet(true) (or minimal set) to return subscription entities.
-        //      - Add criteria: lookupField == entityRef.Id AND statecode == 0 (Active).
-        //      - Use PagingInfo to retrieve all pages (Count = 5000, iterate while MoreRecords).
-        // 4. Execute RetrieveMultiple in a loop collecting all returned Entity records.
-        // 5. Trace the number of records found and return the list as IEnumerable<Entity>.
-        // 6. Do not modify any records; just retrieve and return them.
-
+       
         /// <summary>
         /// Retrieves all active subscription records related to the provided EntityReference.
         /// Supported logical names: "contact", "boost_emailaddress", "boost_product".
@@ -320,26 +283,7 @@ namespace DHS.BOOST.D365.Plugins
             public void Trace(string format, params object[] args) { /* no-op */ }
         }
 
-        // Pseudocode / Plan (detailed):
-        // 1. Add two overloads:
-        //      a) DisableSubscriptions(IEnumerable<Entity> subscriptions, IOrganizationService orgService, ITracingService tracing)
-        //         - Validate arguments: subscriptions != null, orgService != null.
-        //         - Use NullTracingService fallback if tracing == null.
-        //         - Convert subscriptions to a list to allow counting and multiple enumeration.
-        //         - If list empty: trace and return.
-        //         - Iterate through the list:
-        //             - If entity is null or entity.Id == Guid.Empty: trace a skip and continue.
-        //             - Call DisableSubscription(entity.Id, orgService, tracing).
-        //         - Trace completion and number processed/ skipped.
-        //      b) DisableSubscriptions(EntityReference entityRef, IOrganizationService orgService, ITracingService tracing)
-        //         - Validate arguments: entityRef != null, orgService != null.
-        //         - Use NullTracingService fallback if tracing == null.
-        //         - Call GetActiveSubscriptions(entityRef, orgService, tracing) to retrieve active subs.
-        //         - Call the first overload with the resulting list.
-        // 2. Keep methods static, thread-safe, and do not modify DisableSubscription behavior.
-        // 3. Allow exceptions to bubble; trace key moments for diagnostics.
-        // 4. Keep signatures consistent with existing style and use existing NullTracingService as fallback.
-
+        ///Deactivates the provided subscription entities.
         public static void DisableSubscriptions(IEnumerable<Entity> subscriptions, IOrganizationService orgService, ITracingService tracing)
         {
             if (subscriptions == null) throw new ArgumentNullException(nameof(subscriptions));
@@ -407,6 +351,7 @@ namespace DHS.BOOST.D365.Plugins
             tracing.Trace($"DisableSubscriptions completed. Processed: {processed}, Skipped: {skipped}.");
         }
 
+        //Deactivates all active subscriptions related to the provided EntityReference.
         public static void DisableSubscriptions(EntityReference entityRef, IOrganizationService orgService, ITracingService tracing)
         {
             if (entityRef == null) throw new ArgumentNullException(nameof(entityRef));
@@ -422,6 +367,7 @@ namespace DHS.BOOST.D365.Plugins
             DisableSubscriptions(activeSubs, orgService, tracing);
         }
 
+        //check for status change and handle accordingly and deactivate related subscriptions if needed
         public static void OnStatusChange(Entity curEntity, Entity preEntity, IOrganizationService service, ITracingService tracing)
         {
             // After loading Pre and Post images:
@@ -452,8 +398,10 @@ namespace DHS.BOOST.D365.Plugins
                 tracing.Trace($"{curEntity.LogicalName}: {nameField} was deactivated (statecode changed to Inactive).");
 
                 //get related list of subscriptions and deactivate them
-                IEnumerable<Entity> activeSubscriptions = SubscriptionMethods.GetActiveSubscriptions(new EntityReference(curEntity.LogicalName, curEntity.Id), service, tracing);
-                SubscriptionMethods.DisableSubscriptions(activeSubscriptions, service, tracing);
+                //IEnumerable<Entity> activeSubscriptions = SubscriptionMethods.GetActiveSubscriptions(new EntityReference(curEntity.LogicalName, curEntity.Id), service, tracing);
+                //SubscriptionMethods.DisableSubscriptions(activeSubscriptions, service, tracing);
+
+                SubscriptionMethods.DisableContactAddress(new EntityReference(curEntity.LogicalName, curEntity.Id), service, tracing);
             }
             // Determine if contact was changed to Active
             bool becameActive = pre_state != null && pre_state.Value == 1 && (post_state == null || post_state.Value != 1);
