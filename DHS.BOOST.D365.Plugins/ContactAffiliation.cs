@@ -58,8 +58,6 @@ namespace DHS.BOOST.D365.Plugins
                 throw new InvalidPluginExecutionException($"Subscription plguin error: {ex.Message}", ex);
             }
         }
-
-       
         private void HandleCreate(IPluginExecutionContext context, IOrganizationService service, ITracingService tracing)
         {
             // Prefer PostEntityImage (register image name "Image") to get full created values
@@ -324,7 +322,24 @@ namespace DHS.BOOST.D365.Plugins
             public const string SubscriptionEntityLogicalName = "boost_subscription"; // change to real logical name
         }
 
-        //create subscription for the affiliation
+        /* PSEUDOCODE / PLAN (detailed for CreateSubscription change):
+           - Validate inputs (service, tracing, affiliationPostImage).
+           - Extract contactRef, orgRef, affiliationName from affiliationPostImage.
+           - Validate required lookups (contactRef and orgRef).
+           - Query the custom EmailAddress entity ("boost_emailaddress") for records:
+               - Filter: boost_contactid == contactRef.Id
+               - Filter: statecode == 0 (active)
+               - Only need the Id (ColumnSet can be minimal).
+           - If RetrieveMultiple fails -> trace and throw InvalidPluginExecutionException.
+           - If zero email records found:
+               - Trace and ignore.
+           - Otherwise loop through each email entity:
+               - Build EntityReference for the email record (new EntityReference(email.LogicalName, email.Id))
+               - Call SubscriptionMethods.CreateSubscriptions(affiliationName, emailRefForCall, orgRef, service, tracing)
+               - Trace success for each created subscription.
+               - Catch exceptions per-item: trace but continue processing remaining email records.
+           - Trace completion.
+        */
         public void CreateSubscription(IOrganizationService service, ITracingService tracing, Entity affiliationPostImage)
         {
             if (service == null) throw new ArgumentNullException(nameof(service));
@@ -335,7 +350,6 @@ namespace DHS.BOOST.D365.Plugins
             var contactRef = affiliationPostImage.GetAttributeValue<EntityReference>("boost_contactid");
             var orgRef = affiliationPostImage.GetAttributeValue<EntityReference>("boost_organizationid");
             var affiliationName = affiliationPostImage.GetAttributeValue<string>("boost_name");
-            var emailRef = affiliationPostImage.GetAttributeValue<EntityReference>("boost_emailaddress");
 
             if (contactRef == null || contactRef.Id == Guid.Empty)
             {
@@ -348,10 +362,54 @@ namespace DHS.BOOST.D365.Plugins
                 throw new InvalidPluginExecutionException("Organization is required to create a subscription.");
             }
 
-            // Call CreateSubscriptions, passing the found emailRef (may be null)
-            SubscriptionMethods.CreateSubscriptions(affiliationName, emailRef, orgRef, service, tracing);
-            tracing.Trace("CreateSubscription: CreateSubscriptions returned successfully.");
+            // Query for active email address records linked to the contact
+            var query = new QueryExpression("boost_emailaddress")
+            {
+                ColumnSet = new ColumnSet(false) // only need Id
+            };
+            query.Criteria.AddCondition("boost_contactid", ConditionOperator.Equal, contactRef.Id);
+            // active state code is typically 0
+            query.Criteria.AddCondition("statecode", ConditionOperator.Equal, 0);
 
+            EntityCollection emailRecords;
+            try
+            {
+                emailRecords = service.RetrieveMultiple(query);
+            }
+            catch (Exception ex)
+            {
+                tracing.Trace($"CreateSubscription: failed to retrieve email addresses for contact {contactRef.Id}: {ex.Message}");
+                throw new InvalidPluginExecutionException($"Failed to retrieve email addresses: {ex.Message}", ex);
+            }
+
+            var count = emailRecords?.Entities?.Count ?? 0;
+            tracing.Trace($"CreateSubscription: found {count} email address record(s) for contact {contactRef.Id}.");
+
+            if (count == 0)
+            {
+                tracing.Trace("CreateSubscription: no email address records found; no new Subscriptions got created.");
+                
+                return;
+            }
+
+            foreach (var emailEntity in emailRecords.Entities)
+            {
+                if (emailEntity == null) continue;
+
+                var emailRefForCall = new EntityReference(emailEntity.LogicalName, emailEntity.Id);
+                try
+                {
+                    SubscriptionMethods.CreateSubscriptions(affiliationName, emailRefForCall, orgRef, service, tracing);
+                    tracing.Trace($"CreateSubscription: Created subscription for email record {emailRefForCall.Id} (entity: {emailRefForCall.LogicalName}).");
+                }
+                catch (Exception ex)
+                {
+                    // Continue processing remaining email records but trace the error.
+                    tracing.Trace($"CreateSubscription: failed to create subscription for email {emailRefForCall.Id}: {ex.Message}");
+                }
+            }
+
+            tracing.Trace("CreateSubscription: Completed processing all email addresses.");
             return;
         }
 
