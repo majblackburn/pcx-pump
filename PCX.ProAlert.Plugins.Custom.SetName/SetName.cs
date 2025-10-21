@@ -7,8 +7,8 @@ using System;
 using System.Linq;
 using System.Collections.Generic;
 using DHS.BOOST.SetName;
-using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Web.Script.Serialization;
 
 namespace PCX.ProAlert.Plugins.Custom.SetName
 {
@@ -44,8 +44,8 @@ namespace PCX.ProAlert.Plugins.Custom.SetName
 
             string concatenatedName = null;
             string primaryEntityNameAttribute = null;
-            Entity postImageEntity = null;
-            if (!(context.InputParameters["Target"] is Entity entity))
+            Entity entity = null;
+            if (!(context.InputParameters["Target"] is Entity entityAssubmitted))
             {
                 logger.Trace($"Aborting: Target is not of type Entity.");
                 return;
@@ -72,18 +72,19 @@ namespace PCX.ProAlert.Plugins.Custom.SetName
                 logger.Trace("Getting PostImage");
                 entity = context.PostEntityImages["Image"];
             }
+
             ConfigFormat config = null;
-            try
-            {
-                config = JsonSerializer.Deserialize<ConfigFormat>(_unsecureString);
+            if (_unsecureString.Contains("{") && _unsecureString.Contains("}")) {  // crude check for json format
+                config = new JavaScriptSerializer().Deserialize<ConfigFormat>(_unsecureString);
             }
-            catch (JsonException ex) { }
+
             // simple logic - comma delimited fields to concatenate
             if (config == null || string.IsNullOrEmpty(config.Format))
             {
                 bool flowControl = TryConcatenateNameFields(ref concatenatedName, entity);
                 if (!flowControl)
                 {
+                    logger.Trace("Ending plugin, TryConcatenate returned false");
                     return;
                 }
             }
@@ -94,29 +95,38 @@ namespace PCX.ProAlert.Plugins.Custom.SetName
                 var tokenRegex = new Regex(@"\{(?<key>[^\{\}]+)\}", RegexOptions.Compiled); //new Regex(@"{.*?)\}");
                 var keys = tokenRegex.Matches(format);//.Select(m => m.Groups["key"].Value).Distinct();
             
+                logger.Trace("iterating through keys");
                 var missingKeys = new List<string>();
                 foreach (Match match in keys)
                 {
+                    logger.Trace($"key: {match.Groups["key"].Value}");
                     var key = match.Groups["key"].Value;
                     var attrType = AttributeHelperClass.GetAttributeType(logger, entity, key);
                     if (!string.IsNullOrEmpty(attrType))
                     {
-                        string attrVal = AttributeHelperClass.GetAttributeValueBasedOnType(serviceSystemAccount, service, logger, entity, postImageEntity, attrType, key, true);
+                        logger.Trace($"Attribute {key} found on entity {entity.LogicalName} with type {attrType}");
+                        string attrVal = AttributeHelperClass.GetAttributeValueBasedOnType(serviceSystemAccount, service, logger, entity, entity, attrType, key, true);
                         if (string.IsNullOrEmpty(attrVal))
                         {
+                            logger.Trace($"Value for {key} is null or empty");
                             missingKeys.Add(key);
                         }
                         format = format.Replace(match.Value, attrVal);
+                        logger.Trace($"Replaced {match.Value} with {attrVal}, current string: {format}");
                     }
                     else
                     {
+                        logger.Trace($"Attribute {key} not found on entity {entity.LogicalName}");
                         missingKeys.Add(key);
                     }
                 }
-                if (!missingKeys.Any())
+                if (missingKeys.Any())
                 {
+                    logger.Trace("missing keys detected, not updating");
+                    return;
+                }else 
                     concatenatedName = format;
-                }
+
                 if (!string.IsNullOrWhiteSpace(config?.TargetFieldName))
                 {
                     primaryEntityNameAttribute = config.TargetFieldName;
@@ -124,13 +134,15 @@ namespace PCX.ProAlert.Plugins.Custom.SetName
             }
             if (!String.IsNullOrWhiteSpace(concatenatedName))
             {
-
+                logger.Trace($"name to update: {concatenatedName}");
                 if (string.IsNullOrWhiteSpace(primaryEntityNameAttribute)) // if not presented in config, get the primary name attribute of the entity
                 {
+                    logger.Trace("Getting primary name attribute from entity metadata (use 'TargetFieldName' in config json to avoid this");
                     primaryEntityNameAttribute = GetEntityPrimaryName(service, context.PrimaryEntityName);
                 }
 
-                if (entity.Contains(primaryEntityNameAttribute) && !(config?.OverrideIfSet ?? false))// not overriding existing name unless specified in config
+                if (entityAssubmitted.Contains(primaryEntityNameAttribute) 
+                    && !(config?.OverrideIfSet ?? false))// not overriding existing name unless specified in config
                 {
                     logger.Trace($"We are setting the field {primaryEntityNameAttribute}, so we will not calculate it");
                     return ;
@@ -198,6 +210,8 @@ namespace PCX.ProAlert.Plugins.Custom.SetName
             string separator = noSpace ? "-" : " - ";
             
             concatenatedName = string.Join(separator, nameValuesToBeConcatinated);
+
+            logger.Trace("Ending of TryConcatenate");
             return true;
         }
     }

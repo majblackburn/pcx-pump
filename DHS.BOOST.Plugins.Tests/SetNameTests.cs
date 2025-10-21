@@ -4,11 +4,8 @@ using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Messages;
 using Microsoft.Xrm.Sdk.Metadata;
 using Moq;
-using PCX.ProAlert.Plugins.Custom.SetName;
 using System;
-using System.Collections.Generic;
-using System.IdentityModel.Metadata;
-using System.Text.Json;
+using System.Web.Script.Serialization;
 
 namespace PCX.ProAlert.Plugins.Custom.SetName.Tests
 {
@@ -223,7 +220,7 @@ namespace PCX.ProAlert.Plugins.Custom.SetName.Tests
                 TargetFieldName = "name",
                 OverrideIfSet = false
             };
-            var configJson = JsonSerializer.Serialize(config);
+            var configJson = new JavaScriptSerializer().Serialize(config);
             var plugin = new SetName(configJson);
 
             var entity = new Entity("testentity") { Id = Guid.NewGuid() };
@@ -236,7 +233,7 @@ namespace PCX.ProAlert.Plugins.Custom.SetName.Tests
             _contextMock.SetupGet(x => x.PostEntityImages).Returns(image);
             _contextMock.SetupGet(x => x.Stage).Returns(20);
             _contextMock.SetupGet(x => x.Mode).Returns(0);
-            _contextMock.SetupGet(x => x.PrimaryEntityName).Returns("testentity");
+            _contextMock.SetupGet(x => x.PrimaryEntityName). Returns("testentity");
 
             plugin.Execute(_serviceProviderMock.Object);
 
@@ -252,7 +249,7 @@ namespace PCX.ProAlert.Plugins.Custom.SetName.Tests
                 TargetFieldName = "name",
                 OverrideIfSet = true
             };
-            var configJson = JsonSerializer.Serialize(config);
+            var configJson = new JavaScriptSerializer().Serialize(config);
             var plugin = new SetName(configJson);
 
             var entity = new Entity("testentity") { Id = Guid.NewGuid() };
@@ -299,6 +296,43 @@ namespace PCX.ProAlert.Plugins.Custom.SetName.Tests
             // Assert: The entity is modified directly, no Update call
             Assert.AreEqual("John - Doe", entity["name"]);
             _serviceMock.Verify(x => x.Update(It.IsAny<Entity>()), Times.Never);
+        }
+
+        [TestMethod]
+        public void Execute_MergesPreImageFieldsIntoTargetEntity()
+        {
+            // Arrange
+            var config = new ConfigFormat
+            {
+                Format = "{firstname} {lastname}",
+                TargetFieldName = "name",
+                OverrideIfSet = true
+            };
+            var configJson = new JavaScriptSerializer().Serialize(config);
+            var plugin = new SetName(configJson);
+
+            // PreImage has both fields, Target only has one
+            var preImage = new Entity("testentity") { Id = Guid.NewGuid() };
+            preImage["firstname"] = "PreFirst";
+            preImage["lastname"] = "PreLast";
+
+            var target = new Entity("testentity") { Id = preImage.Id };
+            target["firstname"] = "TargetFirst"; // Only firstname is set on target
+
+            var inputParams = new ParameterCollection { { "Target", target } };
+            var preImageCollection = new EntityImageCollection { { "Image", preImage } };
+
+            _contextMock.SetupGet(x => x.InputParameters).Returns(inputParams);
+            _contextMock.SetupGet(x => x.PreEntityImages).Returns(preImageCollection);
+            _contextMock.SetupGet(x => x.Stage).Returns(20); // PreOperation
+            _contextMock.SetupGet(x => x.Mode).Returns(0);
+            _contextMock.SetupGet(x => x.PrimaryEntityName).Returns("testentity");
+
+            // Act
+            plugin.Execute(_serviceProviderMock.Object);
+
+            // Assert: After merging, both fields should be available and used in the name
+            Assert.AreEqual("TargetFirst PreLast", target["name"]);
         }
     }
 }
