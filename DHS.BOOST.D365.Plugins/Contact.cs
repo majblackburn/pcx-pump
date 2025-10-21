@@ -2,6 +2,7 @@
 using Microsoft.Xrm.Sdk.Query;
 using System;
 using System.Collections.Generic;
+using System.IdentityModel.Metadata;
 using System.Runtime.Remoting.Services;
 using System.ServiceModel;
 
@@ -41,34 +42,9 @@ namespace DHS.BOOST.D365.Plugins
 
                 try
                 {
-                    string primaryEmail = SafeGetAttribute<string>(thisContact, "emailaddress1");
-                    string fullname = SafeGetAttribute<string>(thisContact, "fullname");
-                    EntityReference organizationid = SafeGetAttribute<EntityReference>(thisContact, "boost_organizationid");
-
                     if (context.MessageName == "Create")
                     {
-                        //create email address
-                        if (!string.IsNullOrEmpty(primaryEmail))
-                        {
-                            Entity newEmail = new Entity("boost_emailaddress");
-                            newEmail["boost_contactid"] = new EntityReference("contact", thisContact.Id);
-                            newEmail["boost_emailaddress"] = primaryEmail;
-                            newEmail["boost_name"] = primaryEmail;
-                            Guid nemwEmailGuid = service.Create(newEmail);
-                            tracer.Trace($"Created contact {nemwEmailGuid} for: {fullname}");
-                        }
-
-                        //create contact affiliation
-                        if (organizationid != null)
-                        {
-                            Entity newContactAffiliation = new Entity("boost_contactaffiliation");
-                            newContactAffiliation["boost_contactid"] = new EntityReference("contact", thisContact.Id);
-                            newContactAffiliation["boost_organizationid"] = new EntityReference(organizationid.LogicalName, organizationid.Id);
-                            string orgName = GetEntityReferenceName(organizationid);
-                            newContactAffiliation["boost_name"] = fullname + " - " + orgName;
-                            Guid newContactAffiliationGuid = service.Create(newContactAffiliation);
-                            tracer.Trace($"Created New Contact Affiliation {newContactAffiliationGuid} for Contact: {fullname}");
-                        }
+                        OnCreation(thisContact);
                     }
                     else if (context.MessageName == "Update")
                     {
@@ -83,40 +59,9 @@ namespace DHS.BOOST.D365.Plugins
                         else
                             throw new InvalidPluginExecutionException("Update processing requires a Post Image for Contact.");
 
-                        string pre_primaryEmail = SafeGetAttribute<string>(thisPreContact, "emailaddress1");
-                        EntityReference pre_organizationid = SafeGetAttribute<EntityReference>(thisPreContact, "boost_organizationid");
-
-                        //create email address if email is changed
-                        if (!string.IsNullOrEmpty(primaryEmail) && (pre_primaryEmail != primaryEmail))
-                        {
-                            Entity newEmail = new Entity("boost_emailaddress");
-                            newEmail["boost_contactid"] = new EntityReference("contact", thisContact.Id);
-                            newEmail["boost_emailaddress"] = primaryEmail;
-                            newEmail["boost_name"] = primaryEmail;
-                            Guid nemwEmailGuid = service.Create(newEmail);
-                            tracer.Trace($"Created contact {nemwEmailGuid} for: {fullname}");
-                        }
-                        else
-                        {
-                            tracer.Trace("Email is not changed or is blank");
-                        }
-
-                        //create contact affiliation if organization is changed
-                        if (organizationid != null && !organizationid.Equals(pre_organizationid))
-                        {
-                            Entity newContactAffiliation = new Entity("boost_contactaffiliation");
-                            newContactAffiliation["boost_contactid"] = new EntityReference("contact", thisContact.Id);
-                            newContactAffiliation["boost_organizationid"] = new EntityReference(organizationid.LogicalName, organizationid.Id);
-                            string orgName = GetEntityReferenceName(organizationid);
-                            newContactAffiliation["boost_name"] = fullname + " - " + orgName;
-                            tracer.Trace("boost_name=" + fullname + " - " + orgName);
-                            Guid newContactAffiliationGuid = service.Create(newContactAffiliation);
-                            tracer.Trace($"Created New Contact Affiliation {newContactAffiliationGuid} for Contact: " + fullname);
-                        }
-                        else
-                        {
-                            tracer.Trace("Organization is not changed or is blank");
-                        }
+                        OnOrgChange(thisPreContact, thisContact);
+                        OnEmailChange(thisPreContact, thisContact);
+                        SubscriptionMethods.OnStatusChange(thisPreContact, thisContact, service, tracer);
                     }
                 }
                 catch (FaultException<OrganizationServiceFault> ex)
@@ -152,6 +97,74 @@ namespace DHS.BOOST.D365.Plugins
         private T SafeGetAttribute<T>(Entity e, string field)
         {
             return e.Contains(field) ? e.GetAttributeValue<T>(field) : default(T);
+        }
+
+        private void OnCreation(Entity thisContact)
+        {
+            string primaryEmail = SafeGetAttribute<string>(thisContact, "emailaddress1");
+            string fullname = SafeGetAttribute<string>(thisContact, "fullname");
+            EntityReference organizationid = SafeGetAttribute<EntityReference>(thisContact, "boost_organizationid");
+
+            //create email address
+            if (!string.IsNullOrEmpty(primaryEmail))
+            {
+                Entity newEmail = new Entity("boost_emailaddress");
+                newEmail["boost_contactid"] = new EntityReference("contact", thisContact.Id);
+                newEmail["boost_emailaddress"] = primaryEmail;
+                Guid nemwEmailGuid = service.Create(newEmail);
+                tracer.Trace($"Created contact {nemwEmailGuid} for: {fullname}");
+            }
+
+            //create contact affiliation
+            if (organizationid != null)
+            {
+                Entity newContactAffiliation = new Entity("boost_contactaffiliation");
+                newContactAffiliation["boost_contactid"] = new EntityReference("contact", thisContact.Id);
+                newContactAffiliation["boost_organizationid"] = new EntityReference(organizationid.LogicalName, organizationid.Id);
+                string orgName = GetEntityReferenceName(organizationid);
+                Guid newContactAffiliationGuid = service.Create(newContactAffiliation);
+                tracer.Trace($"Created New Contact Affiliation {newContactAffiliationGuid} for Contact: {fullname}");
+            }
+        }
+        private void OnOrgChange(Entity thisPreContact, Entity thisContact) 
+        {
+            EntityReference organizationid = SafeGetAttribute<EntityReference>(thisContact, "boost_organizationid");
+            EntityReference pre_organizationid = SafeGetAttribute<EntityReference>(thisPreContact, "boost_organizationid");
+
+            //create contact affiliation if organization is changed
+            if (organizationid != null && !organizationid.Equals(pre_organizationid))
+            {
+                Entity newContactAffiliation = new Entity("boost_contactaffiliation");
+                newContactAffiliation["boost_contactid"] = new EntityReference("contact", thisContact.Id);
+                newContactAffiliation["boost_organizationid"] = new EntityReference(organizationid.LogicalName, organizationid.Id);
+                string orgName = GetEntityReferenceName(organizationid);
+                Guid newContactAffiliationGuid = service.Create(newContactAffiliation);
+                string fullname = SafeGetAttribute<string>(thisContact, "fullname");
+                tracer.Trace($"Created New Contact Affiliation for Contact: " + fullname);
+            }
+            else
+            {
+                tracer.Trace("Organization is not changed or is blank");
+            }
+        }
+        private void OnEmailChange(Entity thisPreContact, Entity thisContact) 
+        {
+            string primaryEmail = SafeGetAttribute<string>(thisContact, "emailaddress1");
+            string pre_primaryEmail = SafeGetAttribute<string>(thisPreContact, "emailaddress1");
+
+            //create email address if email is changed
+            if (!string.IsNullOrEmpty(primaryEmail) && (pre_primaryEmail != primaryEmail))
+            {
+                Entity newEmail = new Entity("boost_emailaddress");
+                newEmail["boost_contactid"] = new EntityReference("contact", thisContact.Id);
+                newEmail["boost_emailaddress"] = primaryEmail;
+                Guid nemwEmailGuid = service.Create(newEmail);
+                string fullname = SafeGetAttribute<string>(thisContact, "fullname");
+                tracer.Trace($"Created new email address for Contact: {fullname}");
+
+                //todo: question: if email is changed, need deActivate previous email address record?and its subscription?
+                //create new Subscriptions for new email address??
+            }
         }
     }
 }
