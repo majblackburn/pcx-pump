@@ -50,7 +50,24 @@ namespace PCX.ProAlert.Plugins.Custom.SetName
                 logger.Trace($"Aborting: Target is not of type Entity.");
                 return;
             }
-            if (context.PostEntityImages.Contains("Image"))
+            else entity = entityAssubmitted;
+           
+            if (context.Stage < 30)
+            {
+                if (context.PreEntityImages?.Contains("Image") ?? false)
+                {
+                    logger.Trace("Getting PreImage");
+                    var pre = context.PreEntityImages["Image"];
+                    foreach (var attr in pre.Attributes)
+                    {
+                        if (!entity.Attributes.Contains(attr.Key))
+                        {
+                            entity.Attributes.Add(attr.Key, attr.Value);
+                        }
+                    }
+                }
+            }
+            else if (context.PostEntityImages?.Contains("Image") ?? false)
             {
                 logger.Trace("Getting PostImage");
                 entity = context.PostEntityImages["Image"];
