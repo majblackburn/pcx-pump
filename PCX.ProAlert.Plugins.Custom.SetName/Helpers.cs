@@ -15,6 +15,7 @@ namespace DHS.BOOST.SetName
     {
         public static string GetDateTimeValue(IOrganizationService service, ITracingService logger, string entityName, string fieldName, DateTime retrievedFieldValue)
         {
+            if (logger == null) logger = new DummyLogger();
             string retrievedFieldConvertedValue;
             RetrieveAttributeRequest attReq = new RetrieveAttributeRequest
             {
@@ -49,8 +50,9 @@ namespace DHS.BOOST.SetName
             }
             return retrievedFieldConvertedValue;
         }
-        private static string DateFormat(DateTimeAttributeMetadata dateTimeAttributeMetadata, DateTime dateTimeValue, string suffix)
+        private static string DateFormat(DateTimeAttributeMetadata dateTimeAttributeMetadata, DateTime dateTimeValue, string suffix, ITracingService logger = null)
         {
+            if (logger == null) logger = new DummyLogger();
             string retrievedFieldConvertedValue;
             if (dateTimeAttributeMetadata.Format == DateTimeFormat.DateOnly)
             {
@@ -66,6 +68,7 @@ namespace DHS.BOOST.SetName
         }
         public static DateTime GetDateTimeValue(IOrganizationService service, ITracingService logger, Entity entity, string fieldName, Entity PreImage)
         {
+            if (logger == null) logger = new DummyLogger();
             DateTime response = DateTime.MinValue;
             if (entity.Attributes.Contains(fieldName) && entity.GetAttributeValue<DateTime>(fieldName) > DateTime.MinValue)
             {
@@ -85,6 +88,7 @@ namespace DHS.BOOST.SetName
         }
         public static DateTime GetDateTimeValueUTC(ITracingService logger, Entity entity, string fieldName, Entity PreImage)
         {
+            if (logger == null) logger = new DummyLogger();
             DateTime response = DateTime.MinValue;
             if (entity.Attributes.Contains(fieldName) && entity.GetAttributeValue<DateTime>(fieldName) > DateTime.MinValue)
             {
@@ -104,6 +108,7 @@ namespace DHS.BOOST.SetName
         }
         public static DateTime GetLocalTime(IOrganizationService service, ITracingService logger, DateTime localtime, int tzc)
         {
+            if (logger == null) logger = new DummyLogger();
             DateTime utc = DateTime.MinValue;
             try
             {
@@ -132,15 +137,15 @@ namespace DHS.BOOST.SetName
     {
         public static string GetAttributeValueBasedOnType(IOrganizationService serviceSystemAccount, IOrganizationService service, ITracingService logger, Entity entity, Entity postImage, string type, string attributeName, bool returnValueAsText, bool displayInTemplate = false)
         {
+            if (logger == null) logger = new DummyLogger();
             string attributeValue = string.Empty;
             logger.Trace($"type : {type}");
             switch (type.ToLower())
             {
                 case "string":
-                    attributeValue = GetStringFieldValue(attributeName, entity);
+                    attributeValue = GetStringFieldValue(attributeName, entity, logger);
                     break;
                 case "entityreference":
-
                     EntityReference entRef;
                     entRef = postImage != null ? GetEntityReference(attributeName, postImage) : GetEntityReference(attributeName, entity);
                     if (entRef != null)
@@ -275,6 +280,7 @@ namespace DHS.BOOST.SetName
         }
         public static string GetAttributeType(ITracingService logger, Entity entity, string attributeName, Entity preImage = null)
         {
+            if (logger == null) logger = new DummyLogger();
             string response = string.Empty;
             if (entity.Contains(attributeName) && entity.Attributes[attributeName] != null)
             {
@@ -294,13 +300,15 @@ namespace DHS.BOOST.SetName
         }
 
 
-        public static bool IsGuid(string inputGuid)
+        public static bool IsGuid(string inputGuid, ITracingService logger = null)
         {
+            if (logger == null) logger = new DummyLogger();
             bool response = inputGuid != Guid.Empty.ToString() && Guid.TryParse(inputGuid, out _);
             return response;
         }
-        public static bool GetTwoOptionsFieldValue(Entity entity, string fieldName)
+        public static bool GetTwoOptionsFieldValue(Entity entity, string fieldName, ITracingService logger = null)
         {
+            if (logger == null) logger = new DummyLogger();
             bool response = false;
             if (entity.Attributes.Contains(fieldName)) // && entity.Attributes[fieldName] != null)
             {
@@ -309,8 +317,9 @@ namespace DHS.BOOST.SetName
 
             return response;
         }
-        public static string GetStringFieldValue(string fieldName, Entity entity)
+        public static string GetStringFieldValue(string fieldName, Entity entity, ITracingService logger = null)
         {
+            if (logger == null) logger = new DummyLogger();
             string response = null;
             if (entity.Attributes.Contains(fieldName)) // && entity.Attributes[fieldName] != null)
             {
@@ -319,8 +328,9 @@ namespace DHS.BOOST.SetName
 
             return response;
         }
-        public static string GetFieldValueAsString(string attributeName, Entity entity, string fieldType)
+        public static string GetFieldValueAsString(string attributeName, Entity entity, string fieldType, ITracingService logger = null)
         {
+            if (logger == null) logger = new DummyLogger();
             string attributeValue = null;
             if (entity.Attributes.Contains(attributeName) && entity.Attributes[attributeName] != null)
             {
@@ -344,26 +354,32 @@ namespace DHS.BOOST.SetName
             }
             return attributeValue;
         }
-        public static EntityReference GetEntityReference(string fieldName, Entity entity)
+        public static EntityReference GetEntityReference(string fieldName, Entity entity, ITracingService logger = null)
         {
-            //logger.Trace("GetEntityReference");
+            if (logger == null) logger = new DummyLogger();
+            logger.Trace("GetEntityReference");
             EntityReference response = null;
             if (fieldName.Contains("."))
             {
-                // logger.Trace($"fieldname {fieldName}");
+                logger.Trace($"fieldname {fieldName}");
                 AliasedValue temp = GetAliasedValue(fieldName, entity);
-                //logger.Trace($"Aliased Value {temp.Value}");
+                logger.Trace($"Aliased Value {temp.Value}");
                 return (EntityReference)temp.Value;
             }
             if (entity.Attributes.Contains(fieldName))// && entity.Attributes[fieldName] != null)
             {
+                logger.Trace($"entity has {fieldName}");
                 response = entity.GetAttributeValue<EntityReference>(fieldName);
             }
+            else
+                logger.Trace($"entity does not have {fieldName}");
 
             return response;
         }
-        public static AliasedValue GetAliasedValue(string fieldName, Entity entity)
+        public static AliasedValue GetAliasedValue(string fieldName, Entity entity, ITracingService logger = null)
         {
+            if (logger == null) logger = new DummyLogger();
+            logger.Trace("GetAliasedValue");
             AliasedValue response = null;
             if (entity.Attributes.Contains(fieldName))// && entity.Attributes[fieldName] != null)
             {
@@ -373,39 +389,26 @@ namespace DHS.BOOST.SetName
             return response;
         }
 
-        public static Guid GetEntityReferenceId(string fieldName, Entity entity)
+        public static Guid GetEntityReferenceId(string fieldName, Entity entity, ITracingService logger = null)
         {
+            if (logger == null) logger = new DummyLogger();
+            logger.Trace("GetEntityReferenceId");
             Guid response = Guid.Empty;
             if (entity.Attributes.Contains(fieldName))// && entity.Attributes[fieldName] != null)
             {
                 EntityReference entRef = entity.GetAttributeValue<EntityReference>(fieldName);
                 if (entRef != null)
                 {
+                    logger.Trace("enfRef is not null");
                     response = entRef.Id;
                 }
             }
-
-            return response;
-        }
-        public static string GetStringFieldValue(string fieldName, Entity entity, Entity preImage = null)
-        {
-            string response = null;
-            if (entity.Attributes.Contains(fieldName))// && entity.Attributes[fieldName] != null)
-            {
-                response = entity.GetAttributeValue<string>(fieldName);
-            }
-            else if (preImage != null)
-            {
-                if (preImage.Attributes.Contains(fieldName))// && preImage.Attributes[fieldName] != null)
-                {
-                    response = preImage.GetAttributeValue<string>(fieldName);
-                }
-            }
             return response;
         }
 
-        public static int GetOptionSetValue(Entity entity, string fieldName, Entity PreImage = null, bool isAlias = false)
+        public static int GetOptionSetValue(Entity entity, string fieldName, Entity PreImage = null, bool isAlias = false, ITracingService logger = null)
         {
+            if (logger == null) logger = new DummyLogger();
             int response = 0;
             if (isAlias)
             {
@@ -424,8 +427,9 @@ namespace DHS.BOOST.SetName
             }
             return response;
         }
-        public static string GetMultiselectOptionSetValue(IOrganizationService service, Entity entity, string attributeName, bool returnValueAsText)
+        public static string GetMultiselectOptionSetValue(IOrganizationService service, Entity entity, string attributeName, bool returnValueAsText, ITracingService logger = null)
         {
+            if (logger == null) logger = new DummyLogger();
             string attributeValue = string.Empty;
             if (entity.Attributes.Contains(attributeName) && entity.Attributes[attributeName] != null)
             {
@@ -448,6 +452,7 @@ namespace DHS.BOOST.SetName
         }
         public static Guid GetUserFieldGuid(ITracingService logger, Entity entity, string fieldName, Entity PreImage)
         {
+            if (logger == null) logger = new DummyLogger();
             Guid response = Guid.Empty;
             try
             {
@@ -475,14 +480,16 @@ namespace DHS.BOOST.SetName
 
             return response;
         }
-        public static string GetOptionSetTextUsingValue(IOrganizationService service, string entityName, string fieldName, int optionSetValue)
+        public static string GetOptionSetTextUsingValue(IOrganizationService service, string entityName, string fieldName, int optionSetValue, ITracingService logger = null)
         {
+            if (logger == null) logger = new DummyLogger();
             // the calling method does not with to retain the metadata, provide a discard variable
             RetrieveAttributeResponse _ = null;
             return GetOptionSetTextUsingValue(service, entityName, fieldName, optionSetValue, ref _);
         }
-        public static string GetOptionSetTextUsingValue(IOrganizationService service, string entityName, string fieldName, int optionSetValue, ref RetrieveAttributeResponse attResponse)
+        public static string GetOptionSetTextUsingValue(IOrganizationService service, string entityName, string fieldName, int optionSetValue, ref RetrieveAttributeResponse attResponse, ITracingService logger = null)
         {
+            if (logger == null) logger = new DummyLogger();
             if (attResponse == null)
             {
                 RetrieveAttributeRequest attReq = new RetrieveAttributeRequest
@@ -502,6 +509,7 @@ namespace DHS.BOOST.SetName
 
         public static Guid GetGuidValue(ITracingService logger, Entity entity, string fieldName, Entity PreImage = null)
         {
+            if (logger == null) logger = new DummyLogger();
             Guid response = Guid.Empty;
             if (entity.Attributes.Contains(fieldName))// && entity.Attributes[fieldName] != null)
             {
