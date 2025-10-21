@@ -263,70 +263,6 @@ namespace DHS.BOOST.D365.Plugins
             }
         }
 
-        // Pseudocode / Plan:
-        // 1. Validate input parameters: entityRef != null, orgService != null.
-        // 2. Determine which subscription lookup field to use based on entityRef.LogicalName:
-        //      - "contact" => SubscriptionContactField
-        //      - "boost_emailaddress" => SubscriptionAddressField
-        //      - "boost_product" => SubscriptionProductField
-        //      - otherwise throw ArgumentException.
-        // 3. Build a QueryExpression for the subscription entity:
-        //      - Set TopCount = 1 to short-circuit when a match is found.
-        //      - Use ColumnSet with a single column (e.g., "boost_subscriptionid") or ColumnSet(false).
-        //      - Add condition: chosenLookupField == entityRef.Id
-        //      - Add condition: statecode == 0 (Active)
-        // 4. Execute RetrieveMultiple and check if any entities returned.
-        // 5. Trace relevant info and return true if any active subscription found, else false.
-        // 6. Keep method static and thread-safe; do not modify records.
-        //
-        // Implementation details:
-        // - Use ConditionOperator.Equal for lookup match and for statecode match.
-        // - Use try/catch only for tracing/logging if desired; otherwise let exceptions bubble for caller to handle.
-
-        //check if there is any active subscription for the given entity reference
-        public static bool HasActiveSubscription(EntityReference entityRef, IOrganizationService orgService, ITracingService tracing)
-        {
-            if (entityRef == null) throw new ArgumentNullException(nameof(entityRef));
-            if (orgService == null) throw new ArgumentNullException(nameof(orgService));
-            if (tracing == null) tracing = new NullTracingService(); // local fallback if needed (optional)
-
-            tracing.Trace($"Checking for active subscription for {entityRef.LogicalName} Id: {entityRef.Id}");
-
-            string lookupField;
-            switch (entityRef.LogicalName)
-            {
-                case "contact":
-                    lookupField = SubscriptionContactField;
-                    break;
-                case "boost_emailaddress":
-                    lookupField = SubscriptionAddressField;
-                    break;
-                case ProductEntityName: // "boost_product"
-                    lookupField = SubscriptionProductField;
-                    break;
-                default:
-                    throw new ArgumentException($"Unsupported entity type: {entityRef.LogicalName}", nameof(entityRef));
-            }
-
-            var qe = new QueryExpression(SubscriptionEntityName)
-            {
-                ColumnSet = new ColumnSet(SubscriptionProductField), // minimal column set; used only to detect existence
-                TopCount = 1,
-                Criteria = new FilterExpression()
-            };
-
-            qe.Criteria.AddCondition(lookupField, ConditionOperator.Equal, entityRef.Id);
-            // statecode 0 = Active
-            qe.Criteria.AddCondition("statecode", ConditionOperator.Equal, 0);
-
-            var results = orgService.RetrieveMultiple(qe);
-
-            var exists = results != null && results.Entities != null && results.Entities.Count > 0;
-
-            tracing.Trace($"Active subscription exists: {exists} for {entityRef.LogicalName} Id: {entityRef.Id}");
-
-            return exists;
-        }
 
        
         /// <summary>
@@ -405,128 +341,7 @@ namespace DHS.BOOST.D365.Plugins
         {
             public void Trace(string format, params object[] args) { /* no-op */ }
         }
-        // Pseudocode / Plan (detailed):
-        // 1. Add two overloads:
-        //      a) DisableSubscriptions(IEnumerable<Entity> subscriptions, IOrganizationService orgService, ITracingService tracing)
-        //         - Validate arguments: subscriptions != null, orgService != null.
-        //         - Use NullTracingService fallback if tracing == null.
-        //         - Convert subscriptions to a list to allow counting and multiple enumeration.
-        //         - If list empty: trace and return.
-        //         - Iterate through the list:
-        //             - If entity is null or entity.Id == Guid.Empty: trace a skip and continue.
-        //             - Call DisableSubscription(entity.Id, orgService, tracing).
-        //         - Trace completion and number processed/ skipped.
-        //      b) DisableSubscriptions(EntityReference entityRef, IOrganizationService orgService, ITracingService tracing)
-        //         - Validate arguments: entityRef != null, orgService != null.
-        //         - Use NullTracingService fallback if tracing == null.
-        //         - Call GetActiveSubscriptions(entityRef, orgService, tracing) to retrieve active subs.
-        //         - Call the first overload with the resulting list.
-        // 2. Keep methods static, thread-safe, and do not modify DisableSubscription behavior.
-        // 3. Allow exceptions to bubble; trace key moments for diagnostics.
-        // 4. Keep signatures consistent with existing style and use existing NullTracingService as fallback.
 
-        ///Deactivates the provided subscription entities.
-        public static void DisableSubscriptions(IEnumerable<Entity> subscriptions, IOrganizationService orgService, ITracingService tracing)
-        {
-            if (subscriptions == null) throw new ArgumentNullException(nameof(subscriptions));
-            if (orgService == null) throw new ArgumentNullException(nameof(orgService));
-            if (tracing == null) tracing = new NullTracingService();
-
-            var list = subscriptions as IList<Entity> ?? subscriptions.ToList();
-            tracing.Trace($"DisableSubscriptions called with {list.Count} items.");
-
-            if (list.Count == 0)
-            {
-                tracing.Trace("No subscriptions to disable. Exiting.");
-                return;
-            }
-
-            var processed = 0;
-            var skipped = 0;
-
-            foreach (var sub in list)
-            {
-                if (sub == null)
-                {
-                    tracing.Trace("Skipping null subscription entity.");
-                    skipped++;
-                    continue;
-                }
-
-                if (sub.Id == Guid.Empty)
-                {
-                    // If the caller provided entities without Ids, try to extract id from attribute 'boost_subscriptionid' if present.
-                    if (sub.Contains("boost_subscriptionid") && sub["boost_subscriptionid"] is Guid guidFromAttr && guidFromAttr != Guid.Empty)
-                    {
-                        try
-                        {
-                            DisableSubscription(guidFromAttr, orgService, tracing);
-                            processed++;
-                        }
-                        catch (Exception ex)
-                        {
-                            tracing.Trace($"Error disabling subscription {guidFromAttr}: {ex.Message}");
-                            throw;
-                        }
-                    }
-                    else
-                    {
-                        tracing.Trace("Skipping subscription with empty Id.");
-                        skipped++;
-                    }
-
-                    continue;
-                }
-
-                try
-                {
-                    DisableSubscription(sub.Id, orgService, tracing);
-                    processed++;
-                }
-                catch (Exception ex)
-                {
-                    tracing.Trace($"Error disabling subscription {sub.Id}: {ex.Message}");
-                    throw;
-                }
-            }
-
-            tracing.Trace($"DisableSubscriptions completed. Processed: {processed}, Skipped: {skipped}.");
-        }
-        // Pseudocode / Plan (detailed):
-        // 1. Add two overloads:
-        //      a) DisableSubscriptions(IEnumerable<Entity> subscriptions, IOrganizationService orgService, ITracingService tracing)
-        //         - Validate arguments: subscriptions != null, orgService != null.
-        //         - Use NullTracingService fallback if tracing == null.
-        //         - Convert subscriptions to a list to allow counting and multiple enumeration.
-        //         - If list empty: trace and return.
-        //         - Iterate through the list:
-        //             - If entity is null or entity.Id == Guid.Empty: trace a skip and continue.
-        //             - Call DisableSubscription(entity.Id, orgService, tracing).
-        //         - Trace completion and number processed/ skipped.
-        //      b) DisableSubscriptions(EntityReference entityRef, IOrganizationService orgService, ITracingService tracing)
-        //         - Validate arguments: entityRef != null, orgService != null.
-        //         - Use NullTracingService fallback if tracing == null.
-        //         - Call GetActiveSubscriptions(entityRef, orgService, tracing) to retrieve active subs.
-        //         - Call the first overload with the resulting list.
-        // 2. Keep methods static, thread-safe, and do not modify DisableSubscription behavior.
-        // 3. Allow exceptions to bubble; trace key moments for diagnostics.
-        // 4. Keep signatures consistent with existing style and use existing NullTracingService as fallback.
-
-        //Deactivates all active subscriptions related to the provided EntityReference.
-        public static void DisableSubscriptions(EntityReference entityRef, IOrganizationService orgService, ITracingService tracing)
-        {
-            if (entityRef == null) throw new ArgumentNullException(nameof(entityRef));
-            if (orgService == null) throw new ArgumentNullException(nameof(orgService));
-            if (tracing == null) tracing = new NullTracingService();
-
-            tracing.Trace($"DisableSubscriptions called for {entityRef.LogicalName} Id: {entityRef.Id}");
-
-            // Retrieve active subscriptions related to the provided entity reference.
-            var activeSubs = GetActiveSubscriptions(entityRef, orgService, tracing);
-
-            // Call the IEnumerable<Entity> overload to perform disabling.
-            DisableSubscriptions(activeSubs, orgService, tracing);
-        }
 
         //check for status change and handle accordingly and deactivate related subscriptions if needed
         public static void OnStatusChange(Entity curEntity, Entity preEntity, IOrganizationService service, ITracingService tracing)
@@ -557,10 +372,6 @@ namespace DHS.BOOST.D365.Plugins
                         throw new ArgumentException($"Unsupported entity type: {curEntity.LogicalName}", nameof(curEntity));
                 }
                 tracing.Trace($"{curEntity.LogicalName}: {nameField} was deactivated (statecode changed to Inactive).");
-
-                //get related list of subscriptions and deactivate them
-                //IEnumerable<Entity> activeSubscriptions = SubscriptionMethods.GetActiveSubscriptions(new EntityReference(curEntity.LogicalName, curEntity.Id), service, tracing);
-                //SubscriptionMethods.DisableSubscriptions(activeSubscriptions, service, tracing);
 
                 SubscriptionMethods.DisableContactAddress(new EntityReference(curEntity.LogicalName, curEntity.Id), service, tracing);
             }
