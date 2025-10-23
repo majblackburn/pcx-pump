@@ -41,7 +41,7 @@ namespace DHS.BOOST.D365.Plugins
 
         /// Creates subscription records for all default products for the organization
         public static void CreateSubscriptions(string traceName, EntityReference contactOrAddressRef, 
-            EntityReference orgRef, IOrganizationService orgService, ITracingService tracing)
+            EntityReference orgRef,DateTime startDate, IOrganizationService orgService, ITracingService tracing)
         {
             tracing.Trace("CreateSubscriptions()");
             // Pseudocode / Plan (detailed):
@@ -164,7 +164,7 @@ namespace DHS.BOOST.D365.Plugins
                             // set email address
                             newSub[SubscriptionAddressField] = email.ToEntityReference();
                             // optional start date
-                            newSub[SubscriptionStartDateField] = DateTime.UtcNow;
+                            newSub[SubscriptionStartDateField] = startDate;
 
                             var createdId = orgService.Create(newSub);
                             tracing.Trace($"Created subscription {createdId} for contact {contactRef.Id} and email {email.Id} based on product {productRef.Id}.");
@@ -176,7 +176,7 @@ namespace DHS.BOOST.D365.Plugins
                         var newSub = new Entity(SubscriptionEntityName);
                         newSub[SubscriptionProductField] = productRef;
                         newSub[SubscriptionCustomerField] = contactRef;
-                        newSub[SubscriptionStartDateField] = DateTime.UtcNow;
+                        newSub[SubscriptionStartDateField] = startDate;
 
                         var createdId = orgService.Create(newSub);
                         tracing.Trace($"Created subscription {createdId} for contact {contactRef.Id} (no email addresses) based on product {productRef.Id}.");
@@ -189,7 +189,7 @@ namespace DHS.BOOST.D365.Plugins
                     newSub[SubscriptionProductField] = productRef;
                     newSub[SubscriptionCustomerField] = contactRef;
                     newSub[SubscriptionAddressField] = contactOrAddressRef;
-                    newSub[SubscriptionStartDateField] = DateTime.UtcNow;
+                    newSub[SubscriptionStartDateField] = startDate;
 
                     var createdId = orgService.Create(newSub);
                     tracing.Trace($"Created subscription {createdId} for email {contactOrAddressRef.Id} and contact {contactRef.Id} based on product {productRef.Id}.");
