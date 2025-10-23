@@ -87,24 +87,19 @@ namespace DHS.BOOST.D365.Plugins
 
             if (orgRecord != null)
             {
-                name = SafeGetAttribute<string>(orgRecord, "name");
+                name = AttributeHelperClass.SafeGetAttribute<string>(orgRecord, "name");
             }
             tracer.Trace("Get record Name: " + name);
             return name;
         }
 
-        // Given attribute value for an entity record
-        private T SafeGetAttribute<T>(Entity e, string field)
-        {
-            return e.Contains(field) ? e.GetAttributeValue<T>(field) : default(T);
-        }
-
+        
         private void OnCreation(Entity thisContact)
         {
             tracer.Trace("OnCreation()");
-            string primaryEmail = SafeGetAttribute<string>(thisContact, "emailaddress1");
-            string fullname = SafeGetAttribute<string>(thisContact, "fullname");
-            EntityReference organizationid = SafeGetAttribute<EntityReference>(thisContact, "boost_organizationid");
+            string primaryEmail = AttributeHelperClass.SafeGetAttribute<string>(thisContact, "emailaddress1");
+            string fullname = AttributeHelperClass.SafeGetAttribute<string>(thisContact, "fullname");
+            EntityReference organizationid = AttributeHelperClass.SafeGetAttribute<EntityReference>(thisContact, "boost_organizationid");
 
             //create email address
             if (!string.IsNullOrEmpty(primaryEmail))
@@ -116,6 +111,7 @@ namespace DHS.BOOST.D365.Plugins
                 tracer.Trace($"Created contact {nemwEmailGuid} for: {fullname}");
             }
 
+            //Question: still auto create Subscription for the new contact with org? how about the start date?
             //create contact affiliation
             if (organizationid != null)
             {
@@ -130,8 +126,8 @@ namespace DHS.BOOST.D365.Plugins
         private void OnOrgChange(Entity preContact, Entity curContact) 
         {
             tracer.Trace("OnOrgChange()");
-            EntityReference organizationid = SafeGetAttribute<EntityReference>(curContact, "boost_organizationid");
-            EntityReference pre_organizationid = SafeGetAttribute<EntityReference>(preContact, "boost_organizationid");
+            EntityReference organizationid = AttributeHelperClass.SafeGetAttribute<EntityReference>(curContact, "boost_organizationid");
+            EntityReference pre_organizationid = AttributeHelperClass.SafeGetAttribute<EntityReference>(preContact, "boost_organizationid");
 
             //create contact affiliation if organization is changed
             if (organizationid != null && !organizationid.Equals(pre_organizationid))
@@ -141,7 +137,7 @@ namespace DHS.BOOST.D365.Plugins
                 newContactAffiliation["boost_organizationid"] = new EntityReference(organizationid.LogicalName, organizationid.Id);
                 string orgName = GetEntityReferenceName(organizationid);
                 Guid newContactAffiliationGuid = service.Create(newContactAffiliation);
-                string fullname = SafeGetAttribute<string>(curContact, "fullname");
+                string fullname = AttributeHelperClass.SafeGetAttribute<string>(curContact, "fullname");
                 tracer.Trace($"Created New Contact Affiliation for Contact: " + fullname);
             }
             else
@@ -152,8 +148,8 @@ namespace DHS.BOOST.D365.Plugins
         private void OnEmailChange(Entity preContact, Entity curContact) 
         {
             tracer.Trace("OnEmailChange()");
-            string primaryEmail = SafeGetAttribute<string>(curContact, "emailaddress1");
-            string pre_primaryEmail = SafeGetAttribute<string>(preContact, "emailaddress1");
+            string primaryEmail = AttributeHelperClass.SafeGetAttribute<string>(curContact, "emailaddress1");
+            string pre_primaryEmail = AttributeHelperClass.SafeGetAttribute<string>(preContact, "emailaddress1");
          
             //create email address if email is changed
             if (!string.IsNullOrEmpty(primaryEmail) && (pre_primaryEmail != primaryEmail))
@@ -162,7 +158,7 @@ namespace DHS.BOOST.D365.Plugins
                 newEmail["boost_contactid"] = new EntityReference("contact", curContact.Id);
                 newEmail["boost_emailaddress"] = primaryEmail;
                 Guid nemwEmailGuid = service.Create(newEmail);
-                string fullname = SafeGetAttribute<string>(curContact, "fullname");
+                string fullname = AttributeHelperClass.SafeGetAttribute<string>(curContact, "fullname");
                 tracer.Trace($"Created new email address for Contact: {fullname}");
                 //todo: question: if email is changed, need deActivate previous email address record?and its subscription?
                 //create new Subscriptions for new email address??

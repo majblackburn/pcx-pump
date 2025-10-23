@@ -12,7 +12,7 @@ namespace DHS.BOOST.D365.Plugins
     //1. Creation: create subscriptions for all email addresses of the contact for the organization.
 
     //Work in progress:
-    //1. Update: if statecode changed to inactive, disable all subscriptions for the contact and organization.
+    //1. Update: if statecode changed to inactive, disable all subscriptions for the contact and the organization but not other organizations.
 
     //Not supported yet:
     //1. Deletion: no action currently taken on deletion of affiliation.

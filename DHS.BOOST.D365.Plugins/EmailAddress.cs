@@ -179,7 +179,6 @@ namespace DHS.BOOST.D365.Plugins
 
 
             //todo: update subscription if isFlag is changed for email?
-            //todo: handle boost_emailaddress string change??
         }
 
         private void HandleDelete(IPluginExecutionContext context, IOrganizationService service, ITracingService tracing, Entity preImage)

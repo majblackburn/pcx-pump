@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 namespace DHS.BOOST.D365.Plugins
 {
     /// <summary>
-    /// Provides subscription creation helper methods.
+    /// Provides subscription creation/disable helper methods.
     /// </summary>
     /// 
     //Current support:
@@ -45,7 +45,7 @@ namespace DHS.BOOST.D365.Plugins
             EntityReference orgRef,DateTime startDate, DateTime endDate, IOrganizationService orgService, ITracingService tracing)
         {
             tracing.Trace("CreateSubscriptions()");
-            // Pseudocode / Plan (detailed):
+            // Pseudocode:
             // 1. Validate inputs: contactOrAddressRef, orgRef, orgService not null.
             // 2. If contactOrAddressRef.LogicalName == "contact":
             //      - Query active boost_emailaddress records where boost_contactid == contact.Id
@@ -230,9 +230,13 @@ namespace DHS.BOOST.D365.Plugins
             {
                 qe.Criteria.AddCondition(SubscriptionCustomerField, ConditionOperator.Equal, contactOrAddressRef.Id);
             }
-            else
+            else if (contactOrAddressRef.LogicalName == "boost_emailaddress")
             {
                 qe.Criteria.AddCondition(SubscriptionAddressField, ConditionOperator.Equal, contactOrAddressRef.Id);
+            }
+            else
+            {
+                throw new ArgumentException($"Unsupported entity type: {contactOrAddressRef.LogicalName}", nameof(contactOrAddressRef));
             }
 
             var subs = orgService.RetrieveMultiple(qe).Entities;
@@ -278,12 +282,14 @@ namespace DHS.BOOST.D365.Plugins
             }
         }
 
-
-       
         /// <summary>
         /// Retrieves all active subscription records related to the provided EntityReference.
         /// Supported logical names: "contact", "boost_emailaddress", "boost_product".
         /// </summary>
+        //BBTODO: have a generic design/config and method to get retrieve list of:
+        //"what are all the address records for this contact?" 
+        //"what are all the subscriptions for this account?"
+        //"what are all the delivery attenpts for this subscription?"
         public static IEnumerable<Entity> GetActiveSubscriptions(EntityReference entityRef, IOrganizationService orgService, ITracingService tracing)
         {
             tracing.Trace("GetActiveSubscriptions()");
@@ -464,7 +470,7 @@ namespace DHS.BOOST.D365.Plugins
         public static void DisableAffiliation(EntityReference contactRef, EntityReference orgRef, IOrganizationService orgService, ITracingService tracing)
         {
             tracing = tracing ?? new NullTracingService();
-            tracing.Trace("DisableContactDefaultProductSubscriptions()");
+            tracing.Trace("DisableAffiliation()");
 
             if (contactRef == null) throw new ArgumentNullException(nameof(contactRef));
             if (orgRef == null) throw new ArgumentNullException(nameof(orgRef));
@@ -505,7 +511,7 @@ namespace DHS.BOOST.D365.Plugins
             List<Entity> emailList = GetContactEmailAddressList(contactRef, orgService, tracing);
             
 
-            // 3. Build distinct list of product ids
+            // 5. Build distinct list of email ids
             var contactEmailIds = emailList
                 .Select(e => e.GetAttributeValue<EntityReference>(EmailAddressField))
                 .Where(er => er != null)
@@ -522,7 +528,7 @@ namespace DHS.BOOST.D365.Plugins
             tracing.Trace($"This Contact all email address count: {contactEmailIds.Count}");
 
 
-            // 5. Query contact subscriptions where product in defaultProductIds
+            // 6. Query contact subscriptions where product in defaultProductIds
             var qeContactSubs = new QueryExpression(SubscriptionEntityName)
             {
                 ColumnSet = new ColumnSet(true),
