@@ -33,7 +33,8 @@ namespace DHS.BOOST.D365.Plugins
         private const string SubscriptionProductField = "boost_productid";
         private const string SubscriptionContactField = "boost_contactid";
         private const string SubscriptionAddressField = "boost_emailaddressid";
-        private const string SubscriptionActualEndField = "boost_expectedenddate";
+        private const string SubscriptionActualEndField = "boost_actualenddate";
+        private const string SubscriptionExpectedEndField = "boost_expectedenddate";
         private const string SubscriptionStartDateField = "boost_startdate";
         private const string SubscriptionCustomerField = "boost_customerid";
         private const string EmailAddressEntityName = "boost_emailaddress";
@@ -41,7 +42,7 @@ namespace DHS.BOOST.D365.Plugins
 
         /// Creates subscription records for all default products for the organization
         public static void CreateSubscriptions(string traceName, EntityReference contactOrAddressRef, 
-            EntityReference orgRef,DateTime startDate, IOrganizationService orgService, ITracingService tracing)
+            EntityReference orgRef,DateTime startDate, DateTime endDate, IOrganizationService orgService, ITracingService tracing)
         {
             tracing.Trace("CreateSubscriptions()");
             // Pseudocode / Plan (detailed):
@@ -165,6 +166,7 @@ namespace DHS.BOOST.D365.Plugins
                             newSub[SubscriptionAddressField] = email.ToEntityReference();
                             // optional start date
                             newSub[SubscriptionStartDateField] = startDate;
+                            newSub[SubscriptionExpectedEndField] = endDate;
 
                             var createdId = orgService.Create(newSub);
                             tracing.Trace($"Created subscription {createdId} for contact {contactRef.Id} and email {email.Id} based on product {productRef.Id}.");
@@ -172,14 +174,7 @@ namespace DHS.BOOST.D365.Plugins
                     }
                     else
                     {
-                        // create a subscription with contact only
-                        var newSub = new Entity(SubscriptionEntityName);
-                        newSub[SubscriptionProductField] = productRef;
-                        newSub[SubscriptionCustomerField] = contactRef;
-                        newSub[SubscriptionStartDateField] = startDate;
-
-                        var createdId = orgService.Create(newSub);
-                        tracing.Trace($"Created subscription {createdId} for contact {contactRef.Id} (no email addresses) based on product {productRef.Id}.");
+                        tracing.Trace($"No email. Ignore creation");
                     }
                 }
                 else // boost_emailaddress input
@@ -190,6 +185,7 @@ namespace DHS.BOOST.D365.Plugins
                     newSub[SubscriptionCustomerField] = contactRef;
                     newSub[SubscriptionAddressField] = contactOrAddressRef;
                     newSub[SubscriptionStartDateField] = startDate;
+                    newSub[SubscriptionExpectedEndField] = endDate;
 
                     var createdId = orgService.Create(newSub);
                     tracing.Trace($"Created subscription {createdId} for email {contactOrAddressRef.Id} and contact {contactRef.Id} based on product {productRef.Id}.");

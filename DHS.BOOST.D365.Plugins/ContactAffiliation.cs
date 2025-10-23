@@ -369,6 +369,7 @@ namespace DHS.BOOST.D365.Plugins
             var orgRef = affiliationPostImage.GetAttributeValue<EntityReference>("boost_organizationid");
             var affiliationName = affiliationPostImage.GetAttributeValue<string>("boost_name");
             var startDate= affiliationPostImage.GetAttributeValue<DateTime>("boost_startdate");
+            var endDate = affiliationPostImage.GetAttributeValue<DateTime>("boost_enddate");
 
             if (contactRef == null || contactRef.Id == Guid.Empty)
             {
@@ -383,7 +384,7 @@ namespace DHS.BOOST.D365.Plugins
 
             try
             {
-                SubscriptionMethods.CreateSubscriptions(affiliationName, contactRef, orgRef, startDate, service, tracing);
+                SubscriptionMethods.CreateSubscriptions(affiliationName, contactRef, orgRef, startDate, endDate, service, tracing);
                 tracing.Trace($"CreateSubscription: Created subscription for email record {contactRef.Id} (entity: {contactRef.LogicalName}).");
             }
             catch (Exception ex)
