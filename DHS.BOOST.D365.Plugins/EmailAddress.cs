@@ -14,6 +14,8 @@ namespace DHS.BOOST.D365.Plugins
         private const string PreImageName = "Image";
         private const string PostImageName = "Image";
 
+        // Current supports:
+        //1. Disable email will disable all corresponding subscriptions for that email address
         public void Execute(IServiceProvider serviceProvider)
         {
             if (serviceProvider == null) throw new ArgumentNullException(nameof(serviceProvider));
@@ -50,8 +52,6 @@ namespace DHS.BOOST.D365.Plugins
                     postImage = po;
                     tracingService.Trace("PostImage '{0}' found.", PostImageName);
                 }
-
-               
 
                 switch (context.MessageName)
                 {
@@ -95,8 +95,9 @@ namespace DHS.BOOST.D365.Plugins
 
         private void HandleCreate(IPluginExecutionContext context, IOrganizationService service, ITracingService tracing, Entity curEmail)
         {
-            tracing.Trace("HandleCreate()");
-
+            //tracing.Trace("HandleCreate()");
+            //todo: need to create subscription for this email address??? which org if so??
+            /*
             if (curEmail == null)
             {
                 tracing.Trace("HandleCreate: target email entity is null. Exiting.");
@@ -153,6 +154,7 @@ namespace DHS.BOOST.D365.Plugins
                 tracing.Trace("HandleCreate: Error creating subscription for contact {0}: {1}", contact.Id, ex.Message);
                 throw;
             }
+            */
         }
 
         private void HandleUpdate(IPluginExecutionContext context, IOrganizationService service, ITracingService tracing, Entity postImage, Entity preImage)
@@ -172,17 +174,18 @@ namespace DHS.BOOST.D365.Plugins
 
             tracing.Trace("Update handler: Processing update for entity id: {0}", context.PrimaryEntityId);
 
-            //todo: update subscription if isFlag is changed for email?
-
             //handle status change if there is
             SubscriptionMethods.OnStatusChange(postImage, preImage, service, tracing);
 
-            //todo: handle boost_emailaddress string change
+
+            //todo: update subscription if isFlag is changed for email?
+            //todo: handle boost_emailaddress string change??
         }
 
         private void HandleDelete(IPluginExecutionContext context, IOrganizationService service, ITracingService tracing, Entity preImage)
         {
-            tracing.Trace("HandleDelete()");
+            tracing.Trace("HandleDelete(): Email Deletion is currently not supported!");
+            /*
             // Delete should be registered in PreOperation and supply a PreImage named "PreDeletionImage"
             if (!(context.InputParameters.Contains("Target") && context.InputParameters["Target"] is EntityReference targetRef))
             {
@@ -202,67 +205,8 @@ namespace DHS.BOOST.D365.Plugins
             }
 
             //disable all related subscriptions.
-            SubscriptionMethods.DisableSubscription(preImage.Id, service, tracing);
+            SubscriptionMethods.DisableSubscription(preImage.Id, service, tracing
+            */
         }
-
-        private void HandleSetState(IPluginExecutionContext context, IOrganizationService service, ITracingService tracing, Entity preImage, Entity postImage)
-        {
-            tracing.Trace("HandleSetState()");
-
-            // SetState typically uses EntityMoniker
-            EntityReference entityMoniker = null;
-            if (context.InputParameters.Contains("Target") && context.InputParameters["Target"] is EntityReference em)
-            {
-                entityMoniker = em;
-            }
-            else if (context.InputParameters.Contains("Target") && context.InputParameters["Target"] is EntityReference t)
-            {
-                entityMoniker = t;
-            }
-
-            if (entityMoniker == null)
-            {
-                tracing.Trace("SetState handler: No EntityReference found.");
-                return;
-            }
-
-            if (!string.Equals(entityMoniker.LogicalName, LogicalNameToHandle, StringComparison.OrdinalIgnoreCase))
-            {
-                tracing.Trace("SetState handler: Entity {0} is not {1}. Skipping.", entityMoniker.LogicalName, LogicalNameToHandle);
-                return;
-            }
-
-            // Attempt to read state/status values if present
-            object stateValue = null;
-            object statusValue = null;
-            if (context.InputParameters.Contains("State")) stateValue = context.InputParameters["State"];
-            if (context.InputParameters.Contains("Status")) statusValue = context.InputParameters["Status"];
-            if (context.InputParameters.Contains("StatusReason")) statusValue = context.InputParameters["StatusReason"];
-
-            tracing.Trace("SetState handler: Entity {0} Id {1} - State: {2}; Status: {3}", entityMoniker.LogicalName, entityMoniker.Id, stateValue?.ToString() ?? "<null>", statusValue?.ToString() ?? "<null>");
-
-            // Use images to decide additional logic
-            if (preImage != null)
-            {
-                tracing.Trace("SetState handler: PreImage available. Inspecting email fields.");
-                foreach (var kv in preImage.Attributes.Where(a => a.Key.IndexOf("email", StringComparison.OrdinalIgnoreCase) >= 0))
-                {
-                    tracing.Trace("SetState handler: PreImage '{0}' = '{1}'", kv.Key, kv.Value?.ToString() ?? "<null>");
-                }
-            }
-
-            if (postImage != null)
-            {
-                tracing.Trace("SetState handler: PostImage available. Inspecting email fields.");
-                foreach (var kv in postImage.Attributes.Where(a => a.Key.IndexOf("email", StringComparison.OrdinalIgnoreCase) >= 0))
-                {
-                    tracing.Trace("SetState handler: PostImage '{0}' = '{1}'", kv.Key, kv.Value?.ToString() ?? "<null>");
-                }
-            }
-
-            //disable related subscriptions if deactivated is status is changed to Deactivated
-            SubscriptionMethods.DisableSubscription(preImage.Id, service, tracing);
-        }
-
     }
 }

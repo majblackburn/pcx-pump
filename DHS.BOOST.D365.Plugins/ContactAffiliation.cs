@@ -7,10 +7,17 @@ using System.Linq;
 
 namespace DHS.BOOST.D365.Plugins
 {
-    /// <summary>
-    ///This Plugin is used to create Subscription records based on affiliation record create, update.
-    ///Based on the organization's default products, create subscriptions for the contact.
-    /// </summary>
+
+    //Current supports:
+    //1. Creation: create subscriptions for all email addresses of the contact for the organization.
+
+    //Work in progress:
+    //1. Update: if statecode changed to inactive, disable all subscriptions for the contact and organization.
+
+    //Not supported yet:
+    //1. Deletion: no action currently taken on deletion of affiliation.
+    //2. Update: no action currently taken if organization or contact changed - could be added later.
+
     public class ContactAffiliation : IPlugin
     {
         private const string ContactAffiliationEntityName = "boost_testcontactaffiliation";
@@ -100,6 +107,7 @@ namespace DHS.BOOST.D365.Plugins
             }
         }
 
+        //work in progress: disable ContactAffiliation subscriptions on statecode change to inactive
         private void HandleUpdate(IPluginExecutionContext context, IOrganizationService service, ITracingService tracing)
         {
             /* PSEUDOCODE / DETAILED PLAN
@@ -204,33 +212,23 @@ namespace DHS.BOOST.D365.Plugins
                         return;
                     }
                 }
+
+                //todo: other fields changes
+                //compare specific fields if needed, e.g. organization or contact changed
+                //Call SubscriptionMethods to create a new subscription and disable old ones for this org changes
             }
             else
             {
                 tracing.Trace("Update - No changes detected for monitored attributes.");
             }
-
-            //ZZZ: compare specific fields if needed, e.g. organization or contact changed
-            // Call SubscriptionMethods to create a new subscription for this affiliation
-            try
-            {
-                CreateSubscription(service, tracing, postImage);
-                tracing.Trace($"Update: Subscription creation process completed.");
-            }
-            catch (InvalidPluginExecutionException)
-            {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                tracing.Trace($"Create: failed to create subscription: {ex}");
-                throw new InvalidPluginExecutionException($"Failed to create subscription: {ex.Message}", ex);
-            }
         }
-        // TODO: Handle Delete message: not fully implemented, just captures pre-deletion values.
+        
         private void HandleDelete(IPluginExecutionContext context, IOrganizationService service, ITracingService tracing)
         {
-            tracing.Trace("HandleDelete()");
+            tracing.Trace("HandleDelete(): current is not supported.");
+
+            /*
+            // TODO: Handle Delete message: not fully implemented, just captures pre-deletion values.
             // Delete should be registered in PreOperation and supply a PreImage named "PreDeletionImage"
             if (!(context.InputParameters.Contains("Target") && context.InputParameters["Target"] is EntityReference targetRef))
             {
@@ -270,6 +268,7 @@ namespace DHS.BOOST.D365.Plugins
 
             //ZZZ: find active subscriptions related to this affiliation and disable them by Org and Contactid
             //SubscriptionMethods.DisableSubscription(targetRef.Id, service, tracing);
+            */
         }
 
         private IDictionary<string, string> CaptureAttributes(Entity e, IEnumerable<string> attributeNames)
@@ -351,35 +350,16 @@ namespace DHS.BOOST.D365.Plugins
             return changes;
         }
 
-        /// <summary>
-        /// Small accessor to avoid repeating the subscription logical name in the plugin code.
-        /// </summary>
-        internal static class SubscriptionMethodsAccessor
-        {
-            public const string SubscriptionEntityLogicalName = "boost_subscription"; // change to real logical name
-        }
-
         /* PSEUDOCODE / PLAN (detailed for CreateSubscription change):
            - Validate inputs (service, tracing, affiliationPostImage).
            - Extract contactRef, orgRef, affiliationName from affiliationPostImage.
            - Validate required lookups (contactRef and orgRef).
-           - Query the custom EmailAddress entity ("boost_emailaddress") for records:
-               - Filter: boost_contactid == contactRef.Id
-               - Filter: statecode == 0 (active)
-               - Only need the Id (ColumnSet can be minimal).
-           - If RetrieveMultiple fails -> trace and throw InvalidPluginExecutionException.
-           - If zero email records found:
-               - Trace and ignore.
-           - Otherwise loop through each email entity:
-               - Build EntityReference for the email record (new EntityReference(email.LogicalName, email.Id))
-               - Call SubscriptionMethods.CreateSubscriptions(affiliationName, emailRefForCall, orgRef, service, tracing)
-               - Trace success for each created subscription.
-               - Catch exceptions per-item: trace but continue processing remaining email records.
-           - Trace completion.
+           - Call SubscriptionMethods.CreateSubscriptions(affiliationName, emailRefForCall, orgRef, service, tracing)
         */
         public void CreateSubscription(IOrganizationService service, ITracingService tracing, Entity affiliationPostImage)
         {
             tracing.Trace("CreateSubscription()");
+
             if (service == null) throw new ArgumentNullException(nameof(service));
             if (tracing == null) throw new ArgumentNullException(nameof(tracing));
             if (affiliationPostImage == null) throw new InvalidPluginExecutionException("Affiliation post image is required to create a subscription.");
@@ -414,7 +394,5 @@ namespace DHS.BOOST.D365.Plugins
             tracing.Trace("CreateSubscription: Completed processing for all email addresses.");
             return;
         }
-
     }
-
 }
