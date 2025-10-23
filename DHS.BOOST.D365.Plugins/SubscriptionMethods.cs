@@ -25,11 +25,14 @@ namespace DHS.BOOST.D365.Plugins
         private const string SubscriptionActualEndField = "boost_expectedenddate";
         private const string SubscriptionStartDateField = "boost_startdate";
         private const string SubscriptionCustomerField = "boost_customerid";
+        private const string EmailAddressEntityName = "boost_emailaddress";
+        private const string EmailAddressField = "boost_emailaddress";
 
         /// Creates subscription records for all default products for the organization
         public static void CreateSubscriptions(string traceName, EntityReference contactOrAddressRef, 
             EntityReference orgRef, IOrganizationService orgService, ITracingService tracing)
         {
+            tracing.Trace("CreateSubscriptions()");
             // Pseudocode / Plan (detailed):
             // 1. Validate inputs: contactOrAddressRef, orgRef, orgService not null.
             // 2. If contactOrAddressRef.LogicalName == "contact":
@@ -69,7 +72,7 @@ namespace DHS.BOOST.D365.Plugins
             if (orgService == null) throw new ArgumentNullException(nameof(orgService));
             if (tracing == null) tracing = new NullTracingService();
 
-            tracing.Trace("Creating subscriptions (derived from org subscriptions):  " + SubscriptionEntityName);
+            tracing.Trace("Creating subscriptions:  " + SubscriptionEntityName);
 
             // Determine input is email address or contact; collect email list if input is contact
             EntityReference contactRef = null;
@@ -78,20 +81,21 @@ namespace DHS.BOOST.D365.Plugins
             if (contactOrAddressRef.LogicalName == "contact")
             {
                 tracing.Trace($"Input is contact: {contactOrAddressRef.Id}. Retrieving active email addresses (boost_emailaddress) for this contact.");
+                emailList=GetContactEmailAddressList(contactOrAddressRef, orgService, tracing);
 
-                var qeEmail = new QueryExpression("boost_emailaddress")
-                {
-                    ColumnSet = new ColumnSet(true),
-                    Criteria = new FilterExpression()
-                };
-                qeEmail.Criteria.AddCondition("boost_contactid", ConditionOperator.Equal, contactOrAddressRef.Id);
-                // statecode 0 = Active
-                qeEmail.Criteria.AddCondition("statecode", ConditionOperator.Equal, 0);
+                //var qeEmail = new QueryExpression("boost_emailaddress")
+                //{
+                //    ColumnSet = new ColumnSet(true),
+                //    Criteria = new FilterExpression()
+                //};
+                //qeEmail.Criteria.AddCondition("boost_contactid", ConditionOperator.Equal, contactOrAddressRef.Id);
+                //// statecode 0 = Active
+                //qeEmail.Criteria.AddCondition("statecode", ConditionOperator.Equal, 0);
 
-                var emailResults = orgService.RetrieveMultiple(qeEmail);
-                emailList = emailResults?.Entities?.ToList() ?? new List<Entity>();
+                //var emailResults = orgService.RetrieveMultiple(qeEmail);
+                //emailList = emailResults?.Entities?.ToList() ?? new List<Entity>();
 
-                tracing.Trace($"Retrieved {emailList.Count} active email addresses for contact {contactOrAddressRef.Name}.");
+                //tracing.Trace($"Retrieved {emailList.Count} active email addresses for contact {contactOrAddressRef.Name}.");
                 contactRef = contactOrAddressRef; // use as customer/contact for new subs
             }
             else if (contactOrAddressRef.LogicalName == "boost_emailaddress")
@@ -160,7 +164,6 @@ namespace DHS.BOOST.D365.Plugins
                             newSub[SubscriptionProductField] = productRef;
                             // set contact/customer
                             newSub[SubscriptionCustomerField] = contactRef;
-                            newSub[SubscriptionContactField] = contactRef;
                             // set email address
                             newSub[SubscriptionAddressField] = email.ToEntityReference();
                             // optional start date
@@ -176,7 +179,6 @@ namespace DHS.BOOST.D365.Plugins
                         var newSub = new Entity(SubscriptionEntityName);
                         newSub[SubscriptionProductField] = productRef;
                         newSub[SubscriptionCustomerField] = contactRef;
-                        newSub[SubscriptionContactField] = contactRef;
                         newSub[SubscriptionStartDateField] = DateTime.UtcNow;
 
                         var createdId = orgService.Create(newSub);
@@ -189,7 +191,6 @@ namespace DHS.BOOST.D365.Plugins
                     var newSub = new Entity(SubscriptionEntityName);
                     newSub[SubscriptionProductField] = productRef;
                     newSub[SubscriptionCustomerField] = contactRef;
-                    newSub[SubscriptionContactField] = contactRef;
                     newSub[SubscriptionAddressField] = contactOrAddressRef;
                     newSub[SubscriptionStartDateField] = DateTime.UtcNow;
 
@@ -198,12 +199,32 @@ namespace DHS.BOOST.D365.Plugins
                 }
             }
         }
+
+        public static List<Entity> GetContactEmailAddressList(EntityReference contactOrAddressRef, IOrganizationService orgService, ITracingService tracing)
+        {
+            List<Entity> emailList = null;
+            var qeEmail = new QueryExpression("boost_emailaddress")
+            {
+                ColumnSet = new ColumnSet(true),
+                Criteria = new FilterExpression()
+            };
+            qeEmail.Criteria.AddCondition("boost_contactid", ConditionOperator.Equal, contactOrAddressRef.Id);
+            // statecode 0 = Active
+            qeEmail.Criteria.AddCondition("statecode", ConditionOperator.Equal, 0);
+
+            var emailResults = orgService.RetrieveMultiple(qeEmail);
+            emailList = emailResults?.Entities?.ToList() ?? new List<Entity>();
+
+            tracing.Trace($"Retrieved {emailList.Count} active email addresses for contact {contactOrAddressRef.Name}.");
+            return emailList;
+        }
         /// Given a Contact or Address EntityReference, finds all related subscriptions and deactivate them.
         public static void DisableContactAddress(EntityReference contactOrAddressRef, IOrganizationService orgService, ITracingService tracing)
         {
+            tracing.Trace("DisableContactAddress()");
             if (contactOrAddressRef == null) throw new ArgumentNullException(nameof(contactOrAddressRef));
             if (orgService == null) throw new ArgumentNullException(nameof(orgService));
-            tracing.Trace("Disabling subscriptions for: " + contactOrAddressRef.LogicalName + " Id: " + contactOrAddressRef.Id);
+            tracing.Trace("Disabling subscriptions for: " + contactOrAddressRef.LogicalName + " Name: " + contactOrAddressRef.Name);
             //todo: question: how about default products changing over time? should we handle that here?
 
             var qe = new QueryExpression(SubscriptionEntityName)
@@ -214,7 +235,7 @@ namespace DHS.BOOST.D365.Plugins
 
             if (contactOrAddressRef.LogicalName == "contact")
             {
-                qe.Criteria.AddCondition(SubscriptionContactField, ConditionOperator.Equal, contactOrAddressRef.Id);
+                qe.Criteria.AddCondition(SubscriptionCustomerField, ConditionOperator.Equal, contactOrAddressRef.Id);
             }
             else
             {
@@ -234,6 +255,7 @@ namespace DHS.BOOST.D365.Plugins
         /// </summary>
         public static void DisableSubscription(Guid subscriptionId, IOrganizationService orgService, ITracingService tracing)
         {
+            tracing.Trace("DisableSubscription()");
             if (subscriptionId == Guid.Empty) throw new ArgumentNullException(nameof(subscriptionId));
             if (orgService == null) throw new ArgumentNullException(nameof(orgService));
 
@@ -271,6 +293,7 @@ namespace DHS.BOOST.D365.Plugins
         /// </summary>
         public static IEnumerable<Entity> GetActiveSubscriptions(EntityReference entityRef, IOrganizationService orgService, ITracingService tracing)
         {
+            tracing.Trace("GetActiveSubscriptions()");
             if (entityRef == null) throw new ArgumentNullException(nameof(entityRef));
             if (orgService == null) throw new ArgumentNullException(nameof(orgService));
             if (tracing == null) tracing = new NullTracingService();
@@ -281,7 +304,7 @@ namespace DHS.BOOST.D365.Plugins
             switch (entityRef.LogicalName)
             {
                 case "contact":
-                    lookupField = SubscriptionContactField;
+                    lookupField = SubscriptionCustomerField;
                     break;
                 case "boost_emailaddress":
                     lookupField = SubscriptionAddressField;
@@ -346,9 +369,11 @@ namespace DHS.BOOST.D365.Plugins
         //check for status change and handle accordingly and deactivate related subscriptions if needed
         public static void OnStatusChange(Entity curEntity, Entity preEntity, IOrganizationService service, ITracingService tracing)
         {
+            tracing.Trace("OnStatusChange()");
             // After loading Pre and Post images:
             OptionSetValue pre_state = SafeGetAttribute<OptionSetValue>(preEntity, "statecode");
             OptionSetValue post_state = SafeGetAttribute<OptionSetValue>(curEntity, "statecode");
+            tracing.Trace($"{curEntity.LogicalName}: Pre statecode: {(pre_state != null ? pre_state.Value.ToString() : "null")}, Post statecode: {(post_state != null ? post_state.Value.ToString() : "null")}");
 
             // Determine if contact was changed to Inactive (deactivated)
             bool becameInactive = post_state != null && post_state.Value == 1 && (pre_state == null || pre_state.Value != 1);
@@ -356,16 +381,27 @@ namespace DHS.BOOST.D365.Plugins
             string nameField;
             if (becameInactive)
             {
-
+                tracing.Trace($"{curEntity.LogicalName}: was deactivated (statecode changed to Inactive).");
                 switch (curEntity.LogicalName)
                 {
                     case "contact":
                         nameField = SafeGetAttribute<string>(curEntity, "fullname");
+                        SubscriptionMethods.DisableContactAddress(new EntityReference(curEntity.LogicalName, curEntity.Id), service, tracing);
                         break;
                     case "boost_emailaddress":
                         nameField = SafeGetAttribute<string>(curEntity, "boost_name");
+                        SubscriptionMethods.DisableContactAddress(new EntityReference(curEntity.LogicalName, curEntity.Id), service, tracing);
+                        break;
+                    case "boost_contactaffiliation": 
+                        nameField = SafeGetAttribute<string>(curEntity, "boost_name");
+                        EntityReference contactRef= SafeGetAttribute<EntityReference>(curEntity, "boost_contactid");
+                        SubscriptionMethods.DisableContactAddress(contactRef, service, tracing);
                         break;
                     case ProductEntityName: // "boost_product"
+                        nameField = SafeGetAttribute<string>(curEntity, "boost_name");
+                        //todo: Product got disabled
+                        break;
+                    case SubscriptionEntityName: // todo: if org default product subscription got disabled
                         nameField = SafeGetAttribute<string>(curEntity, "boost_name");
                         break;
                     default:
@@ -373,14 +409,14 @@ namespace DHS.BOOST.D365.Plugins
                 }
                 tracing.Trace($"{curEntity.LogicalName}: {nameField} was deactivated (statecode changed to Inactive).");
 
-                SubscriptionMethods.DisableContactAddress(new EntityReference(curEntity.LogicalName, curEntity.Id), service, tracing);
+              
             }
             // Determine if contact was changed to Active
             bool becameActive = pre_state != null && pre_state.Value == 1 && (post_state == null || post_state.Value != 1);
             if (becameActive)
             {
                 //todo: recreate?
-
+                tracing.Trace($"{curEntity.LogicalName}: was activated (statecode changed to active).");
                 //string fullname = SafeGetAttribute<string>(thisContact, "fullname");
                 //tracer.Trace($"Contact {fullname} was activated (statecode changed to Active).");
 
@@ -389,11 +425,145 @@ namespace DHS.BOOST.D365.Plugins
                 //EntityReference emailRef = SafeGetAttribute<EntityReference>(thisContact, "boost_emailaddressid");
                 //SubscriptionMethods.CreateSubscriptions(fullname, new EntityReference("contact", thisContact.Id), orgRef, emailRef, service, tracer);
             }
+
+            tracing.Trace($"{curEntity.LogicalName}: was changed.");
         }
         // Given attribute value for an entity record
         private static T SafeGetAttribute<T>(Entity e, string field)
         {
             return e.Contains(field) ? e.GetAttributeValue<T>(field) : default(T);
+        }
+
+        // Pseudocode / Plan (detailed):
+        // 1. Validate input parameters: contactRef, orgRef, orgService. Use tracing fallback if tracing is null.
+        // 2. Retrieve organization default subscriptions (entities of logical name boost_subscription) where
+        //    boost_customerid == orgRef.Id and (optionally) statecode == 0 (active). Call this orgDefaultSubs.
+        //    - Use ColumnSet to retrieve only the boost_productid field to reduce payload.
+        // 3. From orgDefaultSubs build a distinct list of product ids:
+        //    defaultProductIds = orgDefaultSubs.Select(s => s.GetAttributeValue<EntityReference>("boost_productid")?.Id)
+        //                                      .Where(id != null).Distinct().ToList()
+        // 4. If defaultProductIds is empty: trace and return (nothing to disable).
+        // 5. Query for subscriptions belonging to the contact (boost_customerid == contactRef.Id) AND whose
+        //    boost_productid is in defaultProductIds. Optionally filter for active subscriptions (statecode == 0).
+        //    - This query can use ConditionOperator.In with the list of product guid values.
+        // 6. Iterate over the matched subscriptions and call DisableSubscription(subscription.Id, orgService, tracing).
+        // 7. Trace counts and any significant steps or early exits.
+        // 8. Handle paging if many records (optional). This implementation will use a single RetrieveMultiple for simplicity,
+        //    but will support retrieving up to 5000 by setting PageInfo similar to other helper methods if desired.
+
+        public static void DisableContactDefaultProductSubscriptions(EntityReference contactRef, EntityReference orgRef, IOrganizationService orgService, ITracingService tracing)
+        {
+            tracing = tracing ?? new NullTracingService();
+            tracing.Trace("DisableContactDefaultProductSubscriptions()");
+
+            if (contactRef == null) throw new ArgumentNullException(nameof(contactRef));
+            if (orgRef == null) throw new ArgumentNullException(nameof(orgRef));
+            if (orgService == null) throw new ArgumentNullException(nameof(orgService));
+
+            tracing.Trace($"Contact Id: {contactRef.Id}, Org Id: {orgRef.Id}");
+
+            // 2. Retrieve org default subscriptions (only need product lookup)
+            var qeOrgDefaults = new QueryExpression(SubscriptionEntityName)
+            {
+                ColumnSet = new ColumnSet(SubscriptionProductField),
+                Criteria = new FilterExpression()
+            };
+            qeOrgDefaults.Criteria.AddCondition(SubscriptionCustomerField, ConditionOperator.Equal, orgRef.Id);
+            // Consider only active organization default subscriptions
+            qeOrgDefaults.Criteria.AddCondition("statecode", ConditionOperator.Equal, 0);
+
+            var orgDefaultCollection = orgService.RetrieveMultiple(qeOrgDefaults);
+            tracing.Trace($"Retrieved {orgDefaultCollection.Entities.Count} organization default subscriptions for org {orgRef.Id}.");
+
+            // 3. Build distinct list of product ids
+            var defaultProductIds = orgDefaultCollection.Entities
+                .Select(e => e.GetAttributeValue<EntityReference>(SubscriptionProductField))
+                .Where(er => er != null)
+                .Select(er => er.Id)
+                .Distinct()
+                .ToList();
+
+            if (defaultProductIds.Count == 0)
+            {
+                tracing.Trace("No default products found for organization. Nothing to disable.");
+                return;
+            }
+
+            tracing.Trace($"Default product count: {defaultProductIds.Count}");
+
+            //4. get list of email address for this ContactRef
+            List<Entity> emailList = GetContactEmailAddressList(contactRef, orgService, tracing);
+            
+
+            // 3. Build distinct list of product ids
+            var contactEmailIds = emailList
+                .Select(e => e.GetAttributeValue<EntityReference>(EmailAddressField))
+                .Where(er => er != null)
+                .Select(er => er.Id)
+                .Distinct()
+                .ToList();
+
+            if (contactEmailIds.Count == 0)
+            {
+                tracing.Trace("No email address found for this Contact. Nothing to disable. Todo??");
+                return;
+            }
+
+            tracing.Trace($"This Contact all email address count: {contactEmailIds.Count}");
+
+
+            // 5. Query contact subscriptions where product in defaultProductIds
+            var qeContactSubs = new QueryExpression(SubscriptionEntityName)
+            {
+                ColumnSet = new ColumnSet(true),
+                Criteria = new FilterExpression()
+            };
+            qeContactSubs.Criteria.AddCondition(SubscriptionCustomerField, ConditionOperator.Equal, contactRef.Id);
+
+            // ConditionOperator.In requires object[] - convert GUIDs to object[]
+            object[] productIdObjs = defaultProductIds.Cast<object>().ToArray();
+            qeContactSubs.Criteria.AddCondition(SubscriptionProductField, ConditionOperator.In, productIdObjs);
+            qeContactSubs.Criteria.AddCondition("boost_emailaddressid", ConditionOperator.In, contactEmailIds);
+
+            // Only consider active subscriptions to disable (optional but generally desired)
+            qeContactSubs.Criteria.AddCondition("statecode", ConditionOperator.Equal, 0);
+
+            // Use paging in case there are many records
+            qeContactSubs.PageInfo = new PagingInfo { PageNumber = 1, Count = 5000 };
+
+            int totalFound = 0;
+            EntityCollection page;
+            do
+            {
+                page = orgService.RetrieveMultiple(qeContactSubs);
+                if (page?.Entities != null && page.Entities.Count > 0)
+                {
+                    foreach (var sub in page.Entities)
+                    {
+                        try
+                        {
+                            DisableSubscription(sub.Id, orgService, tracing);
+                            totalFound++;
+                        }
+                        catch (Exception ex)
+                        {
+                            tracing.Trace($"Failed to disable subscription {sub.Id}: {ex.Message}");
+                        }
+                    }
+                }
+
+                if (page != null && page.MoreRecords)
+                {
+                    qeContactSubs.PageInfo.PageNumber++;
+                    qeContactSubs.PageInfo.PagingCookie = page.PagingCookie;
+                }
+                else
+                {
+                    break;
+                }
+            } while (true);
+
+            tracing.Trace($"Disabled {totalFound} subscriptions for contact {contactRef.Id} matching organization default products and matched emails.");
         }
     }
 }

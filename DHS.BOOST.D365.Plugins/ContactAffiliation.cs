@@ -2,6 +2,7 @@
 using Microsoft.Xrm.Sdk.Query;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 
 namespace DHS.BOOST.D365.Plugins
@@ -12,7 +13,7 @@ namespace DHS.BOOST.D365.Plugins
     /// </summary>
     public class ContactAffiliation : IPlugin
     {
-        private const string TestContactAffiliation = "boost_testcontactaffiliation";
+        private const string ContactAffiliationEntityName = "boost_testcontactaffiliation";
         public void Execute(IServiceProvider serviceProvider)
         {
             var tracing = (ITracingService)serviceProvider.GetService(typeof(ITracingService));
@@ -24,7 +25,7 @@ namespace DHS.BOOST.D365.Plugins
             {
                 tracing.Trace($"Subscription: Message={context.MessageName}, Stage={context.Stage}, Mode={context.Mode}");
 
-                if (!string.Equals(context.PrimaryEntityName, TestContactAffiliation, StringComparison.OrdinalIgnoreCase))
+                if (!string.Equals(context.PrimaryEntityName, ContactAffiliationEntityName, StringComparison.OrdinalIgnoreCase))
                 {
                     tracing.Trace("PrimaryEntityName is not Contact Affiliation. Exiting.");
                     return;
@@ -60,7 +61,7 @@ namespace DHS.BOOST.D365.Plugins
         }
         private void HandleCreate(IPluginExecutionContext context, IOrganizationService service, ITracingService tracing)
         {
-            // Prefer PostEntityImage (register image name "Image") to get full created values
+            tracing.Trace("HandleCreate()");
             Entity postImage = null;
             if (context.PostEntityImages != null && context.PostEntityImages.Contains("Image"))
             {
@@ -70,7 +71,6 @@ namespace DHS.BOOST.D365.Plugins
             else if (context.InputParameters.Contains("Target") && context.InputParameters["Target"] is Entity target)
             {
                 postImage = target;
-                tracing.Trace("Create: using Target as fallback for created values.");
             }
 
             if (postImage == null)
@@ -102,7 +102,25 @@ namespace DHS.BOOST.D365.Plugins
 
         private void HandleUpdate(IPluginExecutionContext context, IOrganizationService service, ITracingService tracing)
         {
-            // For Update, register both a PreImage ("PreImage") and PostImage ("PostImage") containing the same attributes.
+            /* PSEUDOCODE / DETAILED PLAN
+               - Trace entry.
+               - Populate preImage and postImage from context (existing logic).
+               - If PostImage not supplied, attempt to Retrieve the latest record using the plugin's entity logical name constant.
+               - If neither preImage nor postImage available -> trace and return.
+               - Define attributeNames to capture: boost_name, boost_organizationid, boost_contactid, statecode, statuscode.
+               - Capture 'before' and 'after' dictionaries using CaptureAttributes.
+               - Trace before and after dictionaries.
+               - Determine changes via GetChanges(before, after).
+               - If changes contains 'statecode':
+                   - For 'statecode': if new value indicates inactive (OptionSetValue -> "1") then:
+                       - Determine affiliationId (prefer postImage.Id, then preImage.Id, then InputParameters Target Entity.Id, then OutputParameters id).
+                       - If affiliationId found and not empty, call SubscriptionMethods.DisableSubscription(affiliationId, service, tracing) inside try/catch and trace result.
+                   - (Optional) For statuscode: if changed and new status suggests a disabled state, call same disable logic. Here we treat any change in statuscode as a trigger to call DisableSubscription as well.
+               - Continue with existing CreateSubscription call (as previous logic did).
+               - All external calls wrapped in try/catch with tracing; rethrow InvalidPluginExecutionException where appropriate.
+            */
+
+            tracing.Trace("HandleUpdate()");
             Entity preImage = null;
             Entity postImage = null;
 
@@ -115,18 +133,19 @@ namespace DHS.BOOST.D365.Plugins
             if (context.PostEntityImages != null && context.PostEntityImages.Contains("Image"))
             {
                 postImage = context.PostEntityImages["Image"];
-                tracing.Trace("Update: PostImage found.");
+                //tracing.Trace("Update: PostImage found.");
             }
 
             // Fallbacks: retrieve full record states if an image is missing and stage allows Retrieve.
             if (preImage == null)
             {
-                tracing.Trace("Update: PreImage not supplied; attempting to retrieve prior state is not possible here. Consider registering a PreImage.");
+                throw new InvalidPluginExecutionException("Update processing requires a Pre Image for Contact Affiliation.");
+                //tracing.Trace("Update: PreImage not supplied; attempting to retrieve prior state is not possible here. Consider registering a PreImage.");
             }
             if (postImage == null)
             {
-                // If you registered the step as PostOperation you can retrieve the latest state
-                if (context.PostEntityImages == null || !context.PostEntityImages.Contains("PostImage"))
+                // If you registered the step as PostOperation you can retrieve the latest value
+                if (context.PostEntityImages == null || !context.PostEntityImages.Contains("PoImage"))
                 {
                     tracing.Trace("Update: PostImage not supplied; attempting to Retrieve latest record.");
                     if (context.InputParameters.Contains("Target") && context.InputParameters["Target"] is Entity targetRef)
@@ -134,13 +153,14 @@ namespace DHS.BOOST.D365.Plugins
                         // If Target contains Id we can retrieve the record
                         if (targetRef.Id != Guid.Empty)
                         {
-                            postImage = service.Retrieve("account", targetRef.Id, new ColumnSet(true));
+                            postImage = service.Retrieve(ContactAffiliationEntityName, targetRef.Id, new ColumnSet(true));
                             tracing.Trace("Update: Retrieved latest record for post state.");
                         }
                     }
                     else if (context.OutputParameters != null && context.OutputParameters.Contains("id") && context.OutputParameters["id"] is Guid id)
                     {
-                        postImage = service.Retrieve("account", id, new ColumnSet(true));
+                        postImage = service.Retrieve(ContactAffiliationEntityName, id, new ColumnSet(true));
+                        tracing.Trace("Update: Retrieved latest record for post state via OutputParameters.");
                     }
                 }
             }
@@ -151,8 +171,8 @@ namespace DHS.BOOST.D365.Plugins
                 return;
             }
 
-            // Capture the interesting attributes
-            var attributeNames = new[] { "boost_name", "boost_organizationid", "boost_contactid" };
+            // Capture the interesting attributes 
+            var attributeNames = new[] { "boost_name", "boost_organizationid", "boost_contactid", "statecode", "statuscode" };
             var before = preImage != null ? CaptureAttributes(preImage, attributeNames) : null;
             var after = postImage != null ? CaptureAttributes(postImage, attributeNames) : null;
 
@@ -167,6 +187,22 @@ namespace DHS.BOOST.D365.Plugins
                 foreach (var kv in changes)
                 {
                     tracing.Trace($"  {kv.Key}: '{kv.Value.before}' => '{kv.Value.after}'");
+                }
+
+                // Check for statecode or statuscode changes to disable subscriptions
+                if (changes.ContainsKey("statecode"))
+                {
+                    var afterState = changes["statecode"].after;
+                    // statecode OptionSetValue.ToString() yields numeric value string; active = "0", inactive = "1"
+                    if (!string.IsNullOrEmpty(afterState) && afterState.Trim() == "1")
+                    {
+                        tracing.Trace("Update: statecode changed to inactive (1) for Contact Affiliation. Will attempt to disable related subscriptions.");
+                        //get contact reference from post or pre image
+                        EntityReference contactRef = postImage?.GetAttributeValue<EntityReference>("boost_contactid") ?? preImage?.GetAttributeValue<EntityReference>("boost_contactid");
+                        SubscriptionMethods.DisableContactAddress(contactRef, service, tracing);
+                        tracing.Trace("Update - Completed Status change.");
+                        return;
+                    }
                 }
             }
             else
@@ -194,6 +230,7 @@ namespace DHS.BOOST.D365.Plugins
         // TODO: Handle Delete message: not fully implemented, just captures pre-deletion values.
         private void HandleDelete(IPluginExecutionContext context, IOrganizationService service, ITracingService tracing)
         {
+            tracing.Trace("HandleDelete()");
             // Delete should be registered in PreOperation and supply a PreImage named "PreDeletionImage"
             if (!(context.InputParameters.Contains("Target") && context.InputParameters["Target"] is EntityReference targetRef))
             {
@@ -342,6 +379,7 @@ namespace DHS.BOOST.D365.Plugins
         */
         public void CreateSubscription(IOrganizationService service, ITracingService tracing, Entity affiliationPostImage)
         {
+            tracing.Trace("CreateSubscription()");
             if (service == null) throw new ArgumentNullException(nameof(service));
             if (tracing == null) throw new ArgumentNullException(nameof(tracing));
             if (affiliationPostImage == null) throw new InvalidPluginExecutionException("Affiliation post image is required to create a subscription.");
@@ -362,54 +400,18 @@ namespace DHS.BOOST.D365.Plugins
                 throw new InvalidPluginExecutionException("Organization is required to create a subscription.");
             }
 
-            // Query for active email address records linked to the contact
-            var query = new QueryExpression("boost_emailaddress")
-            {
-                ColumnSet = new ColumnSet(false) // only need Id
-            };
-            query.Criteria.AddCondition("boost_contactid", ConditionOperator.Equal, contactRef.Id);
-            // active state code is typically 0
-            query.Criteria.AddCondition("statecode", ConditionOperator.Equal, 0);
-
-            EntityCollection emailRecords;
             try
             {
-                emailRecords = service.RetrieveMultiple(query);
+                SubscriptionMethods.CreateSubscriptions(affiliationName, contactRef, orgRef, service, tracing);
+                tracing.Trace($"CreateSubscription: Created subscription for email record {contactRef.Id} (entity: {contactRef.LogicalName}).");
             }
             catch (Exception ex)
             {
-                tracing.Trace($"CreateSubscription: failed to retrieve email addresses for contact {contactRef.Id}: {ex.Message}");
-                throw new InvalidPluginExecutionException($"Failed to retrieve email addresses: {ex.Message}", ex);
+                // Continue processing remaining email records but trace the error.
+                tracing.Trace($"CreateSubscription: failed to create subscription for email {contactRef.Id}: {ex.Message}");
             }
 
-            var count = emailRecords?.Entities?.Count ?? 0;
-            tracing.Trace($"CreateSubscription: found {count} email address record(s) for contact {contactRef.Id}.");
-
-            if (count == 0)
-            {
-                tracing.Trace("CreateSubscription: no email address records found; no new Subscriptions got created.");
-                
-                return;
-            }
-
-            foreach (var emailEntity in emailRecords.Entities)
-            {
-                if (emailEntity == null) continue;
-
-                var emailRefForCall = new EntityReference(emailEntity.LogicalName, emailEntity.Id);
-                try
-                {
-                    SubscriptionMethods.CreateSubscriptions(affiliationName, emailRefForCall, orgRef, service, tracing);
-                    tracing.Trace($"CreateSubscription: Created subscription for email record {emailRefForCall.Id} (entity: {emailRefForCall.LogicalName}).");
-                }
-                catch (Exception ex)
-                {
-                    // Continue processing remaining email records but trace the error.
-                    tracing.Trace($"CreateSubscription: failed to create subscription for email {emailRefForCall.Id}: {ex.Message}");
-                }
-            }
-
-            tracing.Trace("CreateSubscription: Completed processing all email addresses.");
+            tracing.Trace("CreateSubscription: Completed processing for all email addresses.");
             return;
         }
 
