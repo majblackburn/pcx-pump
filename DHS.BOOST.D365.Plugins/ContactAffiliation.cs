@@ -20,7 +20,7 @@ namespace DHS.BOOST.D365.Plugins
 
     public class ContactAffiliation : IPlugin
     {
-        private const string ContactAffiliationEntityName = "boost_testcontactaffiliation";
+        private const string ContactAffiliationEntityName = "boost_contactaffiliation";
         public void Execute(IServiceProvider serviceProvider)
         {
             var tracing = (ITracingService)serviceProvider.GetService(typeof(ITracingService));
