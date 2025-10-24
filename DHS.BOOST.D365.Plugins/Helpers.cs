@@ -1,7 +1,20 @@
-﻿using Microsoft.Crm.Sdk.Messages;
+﻿/* 
+  Change: Fix compile error for MultiSelectPicklist.
+  Reason: Some CRM SDK versions do not define the enum member
+  AttributeTypeCode.MultiSelectPicklist (or it may be differently named).
+  Approach:
+    - Remove direct reference to AttributeTypeCode.MultiSelectPicklist from switch.
+    - Detect multi-select picklist by the attribute type name string at runtime
+      (metadata.AttributeType.Value.ToString()) to maintain compatibility.
+    - Preserve original handling logic for OptionSetValueCollection and IEnumerable<int>.
+    - Keep coding style and comments; only modify UpdateFieldInternal switch area.
+*/
+
+using Microsoft.Crm.Sdk.Messages;
 using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Messages;
 using Microsoft.Xrm.Sdk.Metadata;
+using Microsoft.Xrm.Sdk.Query;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -443,6 +456,7 @@ namespace DHS.BOOST.D365.Plugins
                 {
                     if (returnValueAsText)
                     {
+
                         attributeValue += GetOptionSetTextUsingValue(service, entity.LogicalName, attributeName, osv.Value, ref metadata) + ",";
                     }
                     else
@@ -526,5 +540,369 @@ namespace DHS.BOOST.D365.Plugins
             }
             return response;
         }
+
+        // NEW GENERIC METHOD: retrieve entities of type T by matching a field value.
+        public static List<T> RetrieveEntitiesByField<T>(IOrganizationService service, string lookupEntityName, string matchFieldName, object matchedValue, int topCount = 5000) where T : Entity, new()
+        {
+            if (service == null) throw new ArgumentNullException(nameof(service));
+            if (string.IsNullOrWhiteSpace(lookupEntityName)) throw new ArgumentException("lookupEntityName is required", nameof(lookupEntityName));
+            if (string.IsNullOrWhiteSpace(matchFieldName)) throw new ArgumentException("matchFieldName is required", nameof(matchFieldName));
+            var result = new List<T>();
+            if (matchedValue == null) return result;
+
+            // Normalize matched value for QueryExpression condition
+            object conditionValue = null;
+
+            // Unwrap AliasedValue
+            if (matchedValue is AliasedValue aliased)
+            {
+                matchedValue = aliased.Value;
+            }
+
+            if (matchedValue is EntityReference er)
+            {
+                conditionValue = er.Id;
+            }
+            else if (matchedValue is OptionSetValue osv)
+            {
+                conditionValue = osv.Value;
+            }
+            else if (matchedValue is OptionSetValueCollection) // not directly comparable; return empty
+            {
+                return result;
+            }
+            else if (matchedValue is Guid g)
+            {
+                conditionValue = g;
+            }
+            else if (matchedValue is DateTime dt)
+            {
+                conditionValue = dt;
+            }
+            else if (matchedValue is string s)
+            {
+                conditionValue = s;
+            }
+            else if (matchedValue is int || matchedValue is Int32)
+            {
+                conditionValue = Convert.ToInt32(matchedValue);
+            }
+            else if (matchedValue is long || matchedValue is Int64)
+            {
+                conditionValue = Convert.ToInt64(matchedValue);
+            }
+            else if (matchedValue is bool b)
+            {
+                conditionValue = b;
+            }
+            else if (matchedValue is decimal dec)
+            {
+                conditionValue = dec;
+            }
+            else if (matchedValue is double dbl)
+            {
+                conditionValue = dbl;
+            }
+            else
+            {
+                // Fallback to ToString comparison
+                conditionValue = matchedValue;
+            }
+
+            // If still null, return empty
+            if (conditionValue == null) return result;
+
+            var query = new QueryExpression(lookupEntityName)
+            {
+                ColumnSet = new ColumnSet(true),
+                TopCount = topCount
+            };
+
+            // Use equality comparison
+            query.Criteria.AddCondition(new ConditionExpression(matchFieldName, ConditionOperator.Equal, conditionValue));
+
+            // Execute
+            var entities = service.RetrieveMultiple(query);
+            if (entities != null && entities.Entities != null && entities.Entities.Count > 0)
+            {
+                result.AddRange(entities.Entities.Select(e => e.ToEntity<T>()));
+            }
+
+            return result;
+        }
+
+        // -----------------------
+        // Generic Disable helpers
+        // -----------------------
+        /// <summary>
+        /// Disable (set state/status) using an EntityReference.
+        /// Defaults: stateCode = 1 (Inactive), statusCode = 2 (Inactive) but callers may override.
+        /// Uses SetStateRequest.
+        /// </summary>
+        public static void DisableRecord(IOrganizationService service, ITracingService logger, EntityReference entityRef, int stateCode = 1, int statusCode = 2)
+        {
+            if (service == null) throw new ArgumentNullException(nameof(service));
+            if (entityRef == null) throw new ArgumentNullException(nameof(entityRef));
+
+            try
+            {
+                var req = new SetStateRequest
+                {
+                    EntityMoniker = entityRef,
+                    State = new OptionSetValue(stateCode),
+                    Status = new OptionSetValue(statusCode)
+                };
+
+                service.Execute(req);
+                logger?.Trace($"DisableRecord executed for {entityRef.LogicalName} ({entityRef.Id}) state={stateCode} status={statusCode}");
+            }
+            catch (Exception ex)
+            {
+                logger?.Trace($"DisableRecord error for {entityRef?.LogicalName} ({entityRef?.Id}): {ex}");
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Disable (set state/status) using an Entity instance.
+        /// </summary>
+        public static void DisableRecord(IOrganizationService service, ITracingService logger, Entity entity, int stateCode = 1, int statusCode = 2)
+        {
+            if (entity == null) throw new ArgumentNullException(nameof(entity));
+            DisableRecord(service, logger, new EntityReference(entity.LogicalName, entity.Id), stateCode, statusCode);
+        }
+
+        /// <summary>
+        /// Disable (set state/status) using entity logical name and id.
+        /// </summary>
+        public static void DisableRecord(IOrganizationService service, ITracingService logger, string entityName, Guid entityId, int stateCode = 1, int statusCode = 2)
+        {
+            if (string.IsNullOrWhiteSpace(entityName)) throw new ArgumentException(nameof(entityName));
+            DisableRecord(service, logger, new EntityReference(entityName, entityId), stateCode, statusCode);
+        }
+
+        // Pseudocode / Plan (detailed):
+// 1. Provide two public overloads:
+//    - UpdateField(service, logger, Entity entity, string fieldName, object fieldValue)
+//    - UpdateField(service, logger, EntityReference entityRef, string fieldName, object fieldValue)
+// 2. Common steps (implemented in a private helper):
+//    a. Determine logical name and id from Entity or EntityReference.
+//    b. Retrieve attribute metadata for the target entity and field using RetrieveAttributeRequest.
+//    c. Inspect AttributeMetadata.AttributeType to determine expected CRM attribute type.
+//    d. Validate the provided fieldValue against expected type:
+//       - Allow exact CLR type matches (string, DateTime, bool, Guid, int, decimal, double).
+        //       - For OptionSet (Picklist) allow int or OptionSetValue.
+        //       - For Lookup/Customer/Owner require EntityReference (do not accept Guid because logical name of target is required).
+        //       - For Money accept decimal or Money.
+        //       - For MultiSelectPicklist accept OptionSetValueCollection or IEnumerable<int>.
+        //       - If null is provided, allow it (interpreted as clearing the attribute).
+        //       - If conversion is reasonable (e.g., numeric types in strings), try Convert and if it fails, throw.
+        //    e. Construct an Entity with LogicalName and Id and set the field to the correctly-typed value.
+        //    f. Call service.Update(updateEntity).
+        //    g. Log actions and throw ArgumentException when types do not match.
+        // 3. Error handling:
+        //    - If metadata retrieval fails, throw InvalidOperationException with details.
+        //    - If value does not match expected attribute type, throw ArgumentException indicating expected vs actual.
+        // 4. Keep methods static and placed inside AttributeHelperClass to match existing style.
+        // 5. Use SDK types: RetrieveAttributeRequest/Response, AttributeMetadata, OptionSetValue, OptionSetValueCollection, Money, EntityReference.
+        //
+        // Note: This method enforces type-safety according to CRM metadata. For lookup fields the caller must provide an EntityReference
+        // because the target entity logical name is required for a valid lookup value.
+
+        public static void UpdateField(IOrganizationService service, ITracingService logger, Entity entity, string fieldName, object fieldValue)
+        {
+            if (entity == null) throw new ArgumentNullException(nameof(entity));
+            UpdateFieldInternal(service, logger, entity.LogicalName, entity.Id, fieldName, fieldValue);
+        }
+
+        public static void UpdateField(IOrganizationService service, ITracingService logger, EntityReference entityRef, string fieldName, object fieldValue)
+        {
+            if (entityRef == null) throw new ArgumentNullException(nameof(entityRef));
+            UpdateFieldInternal(service, logger, entityRef.LogicalName, entityRef.Id, fieldName, fieldValue);
+        }
+
+        private static void UpdateFieldInternal(IOrganizationService service, ITracingService logger, string entityLogicalName, Guid entityId, string fieldName, object fieldValue)
+        {
+            if (service == null) throw new ArgumentNullException(nameof(service));
+            if (string.IsNullOrWhiteSpace(entityLogicalName)) throw new ArgumentException(nameof(entityLogicalName));
+            if (string.IsNullOrWhiteSpace(fieldName)) throw new ArgumentException(nameof(fieldName));
+
+            // Retrieve attribute metadata
+            RetrieveAttributeRequest attReq = new RetrieveAttributeRequest
+            {
+                EntityLogicalName = entityLogicalName,
+                LogicalName = fieldName,
+                RetrieveAsIfPublished = true
+            };
+
+            RetrieveAttributeResponse attResponse;
+            try
+            {
+                attResponse = (RetrieveAttributeResponse)service.Execute(attReq);
+            }
+            catch (Exception ex)
+            {
+                logger?.Trace($"Failed to retrieve metadata for {entityLogicalName}.{fieldName}: {ex}");
+                throw new InvalidOperationException($"Unable to retrieve metadata for field '{fieldName}' on entity '{entityLogicalName}'.", ex);
+            }
+
+            if (attResponse == null || attResponse.AttributeMetadata == null)
+            {
+                throw new InvalidOperationException($"Attribute metadata not found for field '{fieldName}' on entity '{entityLogicalName}'.");
+            }
+
+            var metadata = attResponse.AttributeMetadata;
+            // Build the value to set based on expected attribute type
+            object crmValue = null;
+
+            // Allow null to clear the attribute
+            if (fieldValue == null)
+            {
+                crmValue = null;
+            }
+            else
+            {
+                // Some SDKs may not have a specific enum member for MultiSelectPicklist.
+                // Detect by name first to avoid compile-time dependency on the enum member.
+                string attributeTypeName = metadata.AttributeType.HasValue ? metadata.AttributeType.Value.ToString() : (metadata.AttributeTypeName != null ? metadata.AttributeTypeName.Value : string.Empty);
+
+                if (attributeTypeName.Equals("MultiSelectPicklist", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Handle multi-select picklist without referencing the enum member directly
+                    if (fieldValue is OptionSetValueCollection col) crmValue = col;
+                    else if (fieldValue is IEnumerable<int> ints)
+                    {
+                        var coll = new OptionSetValueCollection();
+                        foreach (var v in ints) coll.Add(new OptionSetValue(v));
+                        crmValue = coll;
+                    }
+                    else
+                    {
+                        throw new ArgumentException($"Field '{fieldName}' is a MultiSelect OptionSet and expects an OptionSetValueCollection or IEnumerable<int>. Provided type: {fieldValue.GetType().Name}.");
+                    }
+                }
+                else
+                {
+                    // Fallback to switch on enum for other known types.
+                    if (!metadata.AttributeType.HasValue)
+                    {
+                        // If no AttributeType is present, fallback to direct assignment
+                        crmValue = fieldValue;
+                        logger?.Trace($"Field '{fieldName}': metadata.AttributeType is not set; using fallback assignment for provided CLR type: {fieldValue.GetType().Name}.");
+                    }
+                    else
+                    {
+                        switch (metadata.AttributeType.Value)
+                        {
+                            case AttributeTypeCode.String:
+                            case AttributeTypeCode.Memo:
+                                if (fieldValue is string s) crmValue = s;
+                                else throw new ArgumentException($"Field '{fieldName}' expects a string but value is {fieldValue.GetType().Name}.");
+                                break;
+
+                            case AttributeTypeCode.DateTime:
+                                if (fieldValue is DateTime dt) crmValue = dt;
+                                else if (fieldValue is string st && DateTime.TryParse(st, out DateTime parsedDt)) crmValue = parsedDt;
+                                else throw new ArgumentException($"Field '{fieldName}' expects a DateTime but value is {fieldValue.GetType().Name}.");
+                                break;
+
+                            case AttributeTypeCode.Lookup:
+                            case AttributeTypeCode.Customer:
+                            case AttributeTypeCode.Owner:
+                                // require EntityReference for lookups; Guid alone is insufficient (missing target logical name)
+                                if (fieldValue is EntityReference er) crmValue = er;
+                                else throw new ArgumentException($"Field '{fieldName}' is a lookup and requires an EntityReference. Provided type: {fieldValue.GetType().Name}.");
+                                break;
+
+                            case AttributeTypeCode.Picklist:
+                            case AttributeTypeCode.State:
+                            case AttributeTypeCode.Status:
+                                if (fieldValue is OptionSetValue osv) crmValue = osv;
+                                else if (fieldValue is int i) crmValue = new OptionSetValue(i);
+                                else if (fieldValue is string str && int.TryParse(str, out int parsedInt)) crmValue = new OptionSetValue(parsedInt);
+                                else throw new ArgumentException($"Field '{fieldName}' is an OptionSet and expects an integer or OptionSetValue. Provided type: {fieldValue.GetType().Name}.");
+                                break;
+
+                            case AttributeTypeCode.Boolean:
+                                if (fieldValue is bool b) crmValue = b;
+                                else if (fieldValue is string bs && bool.TryParse(bs, out bool pb)) crmValue = pb;
+                                else throw new ArgumentException($"Field '{fieldName}' expects a boolean but value is {fieldValue.GetType().Name}.");
+                                break;
+
+                            case AttributeTypeCode.Integer:
+                                if (fieldValue is int ii) crmValue = ii;
+                                else if (fieldValue is short sh) crmValue = Convert.ToInt32(sh);
+                                else if (fieldValue is long lg) crmValue = Convert.ToInt32(lg);
+                                else if (fieldValue is string intsStr && int.TryParse(intsStr, out int pInt)) crmValue = pInt;
+                                else throw new ArgumentException($"Field '{fieldName}' expects an integer but value is {fieldValue.GetType().Name}.");
+                                break;
+
+                            case AttributeTypeCode.Decimal:
+                                if (fieldValue is decimal dec) crmValue = dec;
+                                else if (fieldValue is double db) crmValue = Convert.ToDecimal(db);
+                                else if (fieldValue is string decStr && decimal.TryParse(decStr, out decimal pDec)) crmValue = pDec;
+                                else throw new ArgumentException($"Field '{fieldName}' expects a decimal but value is {fieldValue.GetType().Name}.");
+                                break;
+
+                            case AttributeTypeCode.Double:
+                                if (fieldValue is double d) crmValue = d;
+                                else if (fieldValue is float f) crmValue = Convert.ToDouble(f);
+                                else if (fieldValue is string dStr && double.TryParse(dStr, out double pDbl)) crmValue = pDbl;
+                                else throw new ArgumentException($"Field '{fieldName}' expects a double but value is {fieldValue.GetType().Name}.");
+                                break;
+
+                            case AttributeTypeCode.Money:
+                                if (fieldValue is Money m) crmValue = m;
+                                else if (fieldValue is decimal decm) crmValue = new Money(decm);
+                                else if (fieldValue is double dm) crmValue = new Money(Convert.ToDecimal(dm));
+                                else if (fieldValue is string moneyStr && decimal.TryParse(moneyStr, out decimal pMoney)) crmValue = new Money(pMoney);
+                                else throw new ArgumentException($"Field '{fieldName}' expects a Money or decimal but value is {fieldValue.GetType().Name}.");
+                                break;
+
+                            case AttributeTypeCode.Uniqueidentifier:
+                                if (fieldValue is Guid g) crmValue = g;
+                                else if (fieldValue is string guidStr && Guid.TryParse(guidStr, out Guid parsedGuid)) crmValue = parsedGuid;
+                                else throw new ArgumentException($"Field '{fieldName}' expects a Guid but value is {fieldValue.GetType().Name}.");
+                                break;
+
+                            default:
+                                // Fallback: allow if the CLR type of the provided value seems acceptable (best-effort)
+                                crmValue = fieldValue;
+                                logger?.Trace($"Field '{fieldName}': using fallback assignment for metadata type '{metadata.AttributeType}'. Provided CLR type: {fieldValue.GetType().Name}.");
+                                break;
+                        }
+                    }
+                }
+            }
+
+            // Prepare update entity
+            var updateEnt = new Entity(entityLogicalName) { Id = entityId };
+
+            // If crmValue is null -> explicitly clear the attribute by setting to null (CRM accepts this to clear)
+            if (crmValue == null)
+            {
+                // To clear an attribute we can set it to null in the Attributes collection
+                updateEnt.Attributes[fieldName] = null;
+                logger?.Trace($"Clearing attribute '{fieldName}' on {entityLogicalName} ({entityId}).");
+            }
+            else
+            {
+                updateEnt[fieldName] = crmValue;
+                logger?.Trace($"Setting attribute '{fieldName}' on {entityLogicalName} ({entityId}) to type {crmValue.GetType().Name}.");
+            }
+
+            // Execute update
+            try
+            {
+                service.Update(updateEnt);
+                logger?.Trace($"UpdateField completed for {entityLogicalName}.{fieldName} on id {entityId}.");
+            }
+            catch (Exception ex)
+            {
+                logger?.Trace($"UpdateField failed for {entityLogicalName}.{fieldName} on id {entityId}: {ex}");
+                throw;
+            }
+        }
+
     }
 }
