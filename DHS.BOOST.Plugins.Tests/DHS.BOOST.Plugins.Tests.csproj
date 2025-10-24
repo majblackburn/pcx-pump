@@ -115,6 +115,7 @@
     </Compile>
     <Compile Include="ContactIntakePluginTests.cs" />
     <Compile Include="ContactPluginTests.cs" />
+    <Compile Include="SubscriptionMethodsTests.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="SetNameTests.cs" />
   </ItemGroup>

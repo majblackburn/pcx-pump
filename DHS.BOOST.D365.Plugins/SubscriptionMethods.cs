@@ -424,7 +424,6 @@ namespace DHS.BOOST.D365.Plugins
                     default:
                         throw new ArgumentException($"Unsupported entity type: {curEntity.LogicalName}", nameof(curEntity));
                 }
-                tracing.Trace($"{curEntity.LogicalName}: {nameField} was deactivated (statecode changed to Inactive).");
             }
 
             //Status changed to Active
