@@ -1,4 +1,5 @@
-﻿using Microsoft.Xrm.Sdk;
+﻿using Microsoft.Crm.Sdk.Messages;
+using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Query;
 using System;
 using System.Collections.Generic;
@@ -38,7 +39,9 @@ namespace DHS.BOOST.D365.Plugins
 
                 // Ensure the target entity is of type "contact"
                 if (curContact.LogicalName != "contact")
-                    throw new InvalidPluginExecutionException("This plugin must only be registered on Contact");
+                {
+                    return;//ignore
+                }
 
                 try
                 {
@@ -113,6 +116,7 @@ namespace DHS.BOOST.D365.Plugins
 
             //Question: still auto create Subscription for the new contact with org? how about the start date?
             //create contact affiliation
+            //todo: handle start/end date nulls in SubscriptionMethods
             if (organizationid != null)
             {
                 Entity newContactAffiliation = new Entity("boost_contactaffiliation");

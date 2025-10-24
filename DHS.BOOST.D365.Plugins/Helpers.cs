@@ -1,16 +1,4 @@
-﻿/* 
-  Change: Fix compile error for MultiSelectPicklist.
-  Reason: Some CRM SDK versions do not define the enum member
-  AttributeTypeCode.MultiSelectPicklist (or it may be differently named).
-  Approach:
-    - Remove direct reference to AttributeTypeCode.MultiSelectPicklist from switch.
-    - Detect multi-select picklist by the attribute type name string at runtime
-      (metadata.AttributeType.Value.ToString()) to maintain compatibility.
-    - Preserve original handling logic for OptionSetValueCollection and IEnumerable<int>.
-    - Keep coding style and comments; only modify UpdateFieldInternal switch area.
-*/
-
-using Microsoft.Crm.Sdk.Messages;
+﻿using Microsoft.Crm.Sdk.Messages;
 using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Messages;
 using Microsoft.Xrm.Sdk.Metadata;
@@ -541,8 +529,12 @@ namespace DHS.BOOST.D365.Plugins
             return response;
         }
 
+       }
+
+    public class EntityHelperClass
+    {
         // NEW GENERIC METHOD: retrieve entities of type T by matching a field value.
-        public static List<T> RetrieveEntitiesByField<T>(IOrganizationService service, string lookupEntityName, string matchFieldName, object matchedValue, int topCount = 5000) where T : Entity, new()
+        public static List<T> RetrieveEntitiesByField<T>(IOrganizationService service, ITracingService logger, string lookupEntityName, string matchFieldName, object matchedValue) where T : Entity, new()
         {
             if (service == null) throw new ArgumentNullException(nameof(service));
             if (string.IsNullOrWhiteSpace(lookupEntityName)) throw new ArgumentException("lookupEntityName is required", nameof(lookupEntityName));
@@ -612,21 +604,55 @@ namespace DHS.BOOST.D365.Plugins
             // If still null, return empty
             if (conditionValue == null) return result;
 
-            var query = new QueryExpression(lookupEntityName)
+            //var query = new QueryExpression(lookupEntityName)
+            //{
+            //    ColumnSet = new ColumnSet(true),
+            //    TopCount = topCount
+            //};
+
+            //// Use equality comparison
+            //query.Criteria.AddCondition(new ConditionExpression(matchFieldName, ConditionOperator.Equal, conditionValue));
+            //query.Criteria.AddCondition("statecode", ConditionOperator.Equal, 0);
+
+
+            var results = new List<Entity>();
+
+            var qe = new QueryExpression(lookupEntityName)
             {
                 ColumnSet = new ColumnSet(true),
-                TopCount = topCount
+                Criteria = new FilterExpression(),
+                PageInfo = new PagingInfo
+                {
+                    PageNumber = 1,
+                    Count = 5000
+                }
             };
 
             // Use equality comparison
-            query.Criteria.AddCondition(new ConditionExpression(matchFieldName, ConditionOperator.Equal, conditionValue));
+            qe.Criteria.AddCondition(new ConditionExpression(matchFieldName, ConditionOperator.Equal, conditionValue));
+            qe.Criteria.AddCondition("statecode", ConditionOperator.Equal, 0);// statecode 0 = Active
 
-            // Execute
-            var entities = service.RetrieveMultiple(query);
-            if (entities != null && entities.Entities != null && entities.Entities.Count > 0)
+            EntityCollection page;
+            do
             {
-                result.AddRange(entities.Entities.Select(e => e.ToEntity<T>()));
-            }
+                page = service.RetrieveMultiple(qe);
+                if (page?.Entities != null && page.Entities.Count > 0)
+                {
+                    results.AddRange(page.Entities);
+                }
+
+                if (page != null && page.MoreRecords)
+                {
+                    qe.PageInfo.PageNumber++;
+                    qe.PageInfo.PagingCookie = page.PagingCookie;
+                }
+                else
+                {
+                    break;
+                }
+            } while (true);
+
+            logger.Trace($"Found {results.Count} active for {lookupEntityName} with matched {matchFieldName}");
 
             return result;
         }
@@ -682,15 +708,15 @@ namespace DHS.BOOST.D365.Plugins
         }
 
         // Pseudocode / Plan (detailed):
-// 1. Provide two public overloads:
-//    - UpdateField(service, logger, Entity entity, string fieldName, object fieldValue)
-//    - UpdateField(service, logger, EntityReference entityRef, string fieldName, object fieldValue)
-// 2. Common steps (implemented in a private helper):
-//    a. Determine logical name and id from Entity or EntityReference.
-//    b. Retrieve attribute metadata for the target entity and field using RetrieveAttributeRequest.
-//    c. Inspect AttributeMetadata.AttributeType to determine expected CRM attribute type.
-//    d. Validate the provided fieldValue against expected type:
-//       - Allow exact CLR type matches (string, DateTime, bool, Guid, int, decimal, double).
+        // 1. Provide two public overloads:
+        //    - UpdateEntityAttributeValue(service, logger, Entity entity, string fieldName, object fieldValue)
+        //    - UpdateEntityAttributeValue(service, logger, EntityReference entityRef, string fieldName, object fieldValue)
+        // 2. Common steps (implemented in a private helper):
+        //    a. Determine logical name and id from Entity or EntityReference.
+        //    b. Retrieve attribute metadata for the target entity and field using RetrieveAttributeRequest.
+        //    c. Inspect AttributeMetadata.AttributeType to determine expected CRM attribute type.
+        //    d. Validate the provided fieldValue against expected type:
+        //       - Allow exact CLR type matches (string, DateTime, bool, Guid, int, decimal, double).
         //       - For OptionSet (Picklist) allow int or OptionSetValue.
         //       - For Lookup/Customer/Owner require EntityReference (do not accept Guid because logical name of target is required).
         //       - For Money accept decimal or Money.
@@ -709,19 +735,19 @@ namespace DHS.BOOST.D365.Plugins
         // Note: This method enforces type-safety according to CRM metadata. For lookup fields the caller must provide an EntityReference
         // because the target entity logical name is required for a valid lookup value.
 
-        public static void UpdateField(IOrganizationService service, ITracingService logger, Entity entity, string fieldName, object fieldValue)
+        public static void UpdateEntityAttributeValue(IOrganizationService service, ITracingService logger, Entity entity, string fieldName, object fieldValue)
         {
             if (entity == null) throw new ArgumentNullException(nameof(entity));
-            UpdateFieldInternal(service, logger, entity.LogicalName, entity.Id, fieldName, fieldValue);
+            UpdateEntityAttributeValueInternal(service, logger, entity.LogicalName, entity.Id, fieldName, fieldValue);
         }
 
-        public static void UpdateField(IOrganizationService service, ITracingService logger, EntityReference entityRef, string fieldName, object fieldValue)
+        public static void UpdateEntityAttributeValue(IOrganizationService service, ITracingService logger, EntityReference entityRef, string fieldName, object fieldValue)
         {
             if (entityRef == null) throw new ArgumentNullException(nameof(entityRef));
-            UpdateFieldInternal(service, logger, entityRef.LogicalName, entityRef.Id, fieldName, fieldValue);
+            UpdateEntityAttributeValueInternal(service, logger, entityRef.LogicalName, entityRef.Id, fieldName, fieldValue);
         }
 
-        private static void UpdateFieldInternal(IOrganizationService service, ITracingService logger, string entityLogicalName, Guid entityId, string fieldName, object fieldValue)
+        private static void UpdateEntityAttributeValueInternal(IOrganizationService service, ITracingService logger, string entityLogicalName, Guid entityId, string fieldName, object fieldValue)
         {
             if (service == null) throw new ArgumentNullException(nameof(service));
             if (string.IsNullOrWhiteSpace(entityLogicalName)) throw new ArgumentException(nameof(entityLogicalName));

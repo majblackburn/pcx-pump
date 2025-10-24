@@ -384,6 +384,17 @@ namespace DHS.BOOST.D365.Plugins
 
             try
             {
+                //todo: handle start/end date nulls in SubscriptionMethods
+                if (startDate==null||startDate==DateTime.MinValue)
+                {
+                    startDate = DateTime.UtcNow;
+                    tracing.Trace($"CreateSubscription: start date not provided; defaulting to UtcNow: {startDate:o}");
+                }
+                if (endDate == null || endDate == DateTime.MinValue)
+                {
+                    endDate = DateTime.UtcNow;
+                    tracing.Trace($"CreateSubscription: End date not provided; defaulting to UtcNow: {endDate:o}");
+                }
                 SubscriptionMethods.CreateSubscriptions(affiliationName, contactRef, orgRef, startDate, endDate, service, tracing);
                 tracing.Trace($"CreateSubscription: Created subscription for email record {contactRef.Id} (entity: {contactRef.LogicalName}).");
             }

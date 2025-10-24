@@ -1,4 +1,5 @@
 ﻿using Microsoft.Xrm.Sdk;
+using Microsoft.Xrm.Sdk.Client;
 using Microsoft.Xrm.Sdk.Query;
 using System;
 using System.Collections.Generic;
@@ -45,6 +46,18 @@ namespace DHS.BOOST.D365.Plugins
             EntityReference orgRef,DateTime startDate, DateTime endDate, IOrganizationService orgService, ITracingService tracing)
         {
             tracing.Trace("CreateSubscriptions()");
+
+            //todo: handle start/end date nulls in SubscriptionMethods
+            if (startDate == null || startDate == DateTime.MinValue)
+            {
+                startDate = DateTime.UtcNow;
+                tracing.Trace($"CreateSubscription: start date not provided; defaulting to UtcNow: {startDate:o}");
+            }
+            if (endDate == null || endDate == DateTime.MinValue)
+            {
+                endDate = DateTime.UtcNow;
+                tracing.Trace($"CreateSubscription: End date not provided; defaulting to UtcNow: {endDate:o}");
+            }
             // Pseudocode:
             // 1. Validate inputs: contactOrAddressRef, orgRef, orgService not null.
             // 2. If contactOrAddressRef.LogicalName == "contact":
@@ -157,6 +170,15 @@ namespace DHS.BOOST.D365.Plugins
                     {
                         foreach (var email in emailList)
                         {
+                            if (startDate == null||startDate==DateTime.MinValue)
+                            {
+                                tracing.Trace("Start date is null, defaulting to UtcNow");
+                            }
+                            if (endDate == null || endDate == DateTime.MinValue)
+                            {
+                                tracing.Trace("End date is null, defaulting to UtcNow");
+                            }
+
                             var newSub = new Entity(SubscriptionEntityName);
                             // set product
                             newSub[SubscriptionProductField] = productRef;
@@ -258,28 +280,33 @@ namespace DHS.BOOST.D365.Plugins
 
             // todo:question: Set actual end date??
             var toUpdate = new Entity(SubscriptionEntityName) { Id = subscriptionId };
-            toUpdate[SubscriptionActualEndField] = DateTime.UtcNow;
-            orgService.Update(toUpdate);
+            EntityHelperClass.UpdateEntityAttributeValue(orgService, tracing, toUpdate, SubscriptionActualEndField, DateTime.UtcNow);
+            //toUpdate[SubscriptionActualEndField] = DateTime.UtcNow;
+            //orgService.Update(toUpdate);
 
-            // Try to set state to Inactive
-            try
-            {
-                var setState = new Microsoft.Crm.Sdk.Messages.SetStateRequest
-                {
-                    EntityMoniker = new EntityReference(SubscriptionEntityName, subscriptionId),
-                    State = new OptionSetValue(1), // Inactive
-                    Status = new OptionSetValue(2) // status reason
-                };
-                orgService.Execute(setState);
-            }
-            catch (Exception)
-            {
-                // Fallback: update statecode/statuscode fields directly
-                var stateUpdate = new Entity(SubscriptionEntityName) { Id = subscriptionId };
-                stateUpdate["statecode"] = new OptionSetValue(1);
-                stateUpdate["statuscode"] = new OptionSetValue(2);
-                orgService.Update(stateUpdate);
-            }
+            //1: Inactive
+            //2:status reason
+            EntityHelperClass.DisableRecord(orgService, tracing, SubscriptionEntityName, subscriptionId, 1, 2);
+            
+            //// Try to set state to Inactive
+            //try
+            //{
+            //    var setState = new Microsoft.Crm.Sdk.Messages.SetStateRequest
+            //    {
+            //        EntityMoniker = new EntityReference(SubscriptionEntityName, subscriptionId),
+            //        State = new OptionSetValue(1), // Inactive
+            //        Status = new OptionSetValue(2) // status reason
+            //    };
+            //    orgService.Execute(setState);
+            //}
+            //catch (Exception)
+            //{
+            //    // Fallback: update statecode/statuscode fields directly
+            //    var stateUpdate = new Entity(SubscriptionEntityName) { Id = subscriptionId };
+            //    stateUpdate["statecode"] = new OptionSetValue(1);
+            //    stateUpdate["statuscode"] = new OptionSetValue(2);
+            //    orgService.Update(stateUpdate);
+            //}
         }
 
         /// <summary>
