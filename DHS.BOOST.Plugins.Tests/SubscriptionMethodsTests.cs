@@ -1,12 +1,13 @@
 ﻿using System;
-using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using Microsoft.Xrm.Sdk;
+using DHS.BOOST.D365.Plugins;
+using System.Collections.Generic;
 using Microsoft.Xrm.Sdk.Query;
 using System.Linq;
 
-namespace DHS.BOOST.D365.Plugins.Tests
+namespace DHS.BOOST.Plugins.Tests
 {
     [TestClass]
     public class SubscriptionMethodsTests

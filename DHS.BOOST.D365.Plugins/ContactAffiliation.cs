@@ -358,11 +358,11 @@ namespace DHS.BOOST.D365.Plugins
         */
         public void CreateSubscription(IOrganizationService service, ITracingService tracing, Entity affiliationPostImage)
         {
-            tracing.Trace("CreateSubscription()");
-
             if (service == null) throw new ArgumentNullException(nameof(service));
             if (tracing == null) throw new ArgumentNullException(nameof(tracing));
             if (affiliationPostImage == null) throw new InvalidPluginExecutionException("Affiliation post image is required to create a subscription.");
+            
+            tracing.Trace("CreateSubscription()");
 
             // Extract values from affiliation post image
             var contactRef = affiliationPostImage.GetAttributeValue<EntityReference>("boost_contactid");
