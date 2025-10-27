@@ -45,6 +45,7 @@ namespace DHS.BOOST.D365.Plugins
 
                 try
                 {
+                    tracer.Trace($"Contact: Message={context.MessageName}, Stage={context.Stage}, Mode={context.Mode}");
                     if (context.MessageName == "Create")
                     {
                         OnCreation(curContact);

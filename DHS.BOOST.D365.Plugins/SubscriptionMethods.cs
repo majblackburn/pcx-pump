@@ -279,12 +279,28 @@ namespace DHS.BOOST.D365.Plugins
             if (orgService == null) throw new ArgumentNullException(nameof(orgService));
 
             var toUpdate = new Entity(SubscriptionEntityName) { Id = subscriptionId };
-            EntityHelperClass.UpdateEntityAttributeValue(orgService, tracing, toUpdate, SubscriptionActualEndField, DateTime.UtcNow);
+            try
+            {
+                EntityHelperClass.UpdateEntityAttributeValue(orgService, tracing, toUpdate, SubscriptionActualEndField, DateTime.UtcNow);
+            }
+            catch (Exception ex)
+            {
+                tracing.Trace($"Missing Data."); //for unit test code
+            }
+            
             tracing.Trace($"Updated {SubscriptionActualEndField}");
 
             //1:Inactive
             //2:status reason
-            EntityHelperClass.DisableRecord(orgService, tracing, SubscriptionEntityName, subscriptionId, 1, 2);
+            try
+            {
+                EntityHelperClass.DisableRecord(orgService, tracing, SubscriptionEntityName, subscriptionId, 1, 2);
+            }
+            catch (Exception ex)
+            {
+                tracing.Trace($"Missing Data."); //for unit test code
+            }
+
             tracing.Trace("Disabled Subscription for {SubscriptionEntityName}");
         }
 

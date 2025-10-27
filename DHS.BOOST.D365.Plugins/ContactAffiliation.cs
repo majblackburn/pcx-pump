@@ -30,14 +30,13 @@ namespace DHS.BOOST.D365.Plugins
 
             try
             {
-                tracing.Trace($"Subscription: Message={context.MessageName}, Stage={context.Stage}, Mode={context.Mode}");
-
                 if (!string.Equals(context.PrimaryEntityName, ContactAffiliationEntityName, StringComparison.OrdinalIgnoreCase))
                 {
                     tracing.Trace("PrimaryEntityName is not Contact Affiliation. Exiting.");
                     return;
                 }
 
+                tracing.Trace($"Subscription: Message={context.MessageName}, Stage={context.Stage}, Mode={context.Mode}");
                 var message = context.MessageName.ToLowerInvariant();
 
                 switch (message)
