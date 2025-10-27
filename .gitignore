@@ -9,6 +9,7 @@ bin/
 obj/
 packages/
 .vs/
+*.user
 /GovDeliveryIntegration
 /DHS.BOOST.Plugins/AutoAssignmentCreationPlugin.cs
 /DHS.BOOST.Plugins/SetAssignmentDocSetUrlPlugin.cs
