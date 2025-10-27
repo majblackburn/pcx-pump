@@ -65,6 +65,31 @@ namespace DHS.BOOST.D365.Plugins
                 throw new InvalidPluginExecutionException($"Subscription plguin error: {ex.Message}", ex);
             }
         }
+
+        /*
+         PSEUDOCODE / PLAN (detailed):
+         - In HandleCreate we have access to a PostEntityImage (or Target fallback) representing the created affiliation.
+         - Extract the relevant lookup attributes from the post image:
+             - boost_contactid (EntityReference)
+             - boost_organizationid (EntityReference)
+             - boost_name (string)
+         - Validate that required references exist (e.g., contact lookup).
+         - Retrieve the Contact record using the contactRef with ColumnSet("emailaddress1").
+         - Extract the `emailaddress1` string from the retrieved Contact entity.
+         - Validate the email string (non-null/non-empty) if business logic requires it.
+         - Build a new subscription Entity with logical name from SubscriptionMethodsAccessor.SubscriptionEntityLogicalName.
+         - Populate subscription attributes:
+             - set a name (prefer derived from affiliation boost_name or contact name)
+             - set lookups to contact and organization using the EntityReference values (no re-retrieve required)
+         - Call SubscriptionMethods.CreateSubscription to perform the create operation (this method will call service.Create and return the id).
+         - Trace the created subscription id and handle exceptions by tracing and rethrowing as InvalidPluginExecutionException where appropriate.
+         - Implement SubscriptionMethods.CreateSubscription as a helper that:
+             - accepts IOrganizationService, ITracingService, and the post image (or explicit attribute values)
+             - validates inputs, constructs Entity, sets attributes, calls service.Create, and returns the created Guid.
+         - Keep behavior minimal and safe: do not throw for missing optional values; only fail when mandatory lookup (contact) is missing.
+         - All new helper code placed inside this file as an internal static class to avoid external dependencies.
+        */
+
         private void HandleCreate(IPluginExecutionContext context, IOrganizationService service, ITracingService tracing)
         {
             tracing.Trace("HandleCreate()");

@@ -528,8 +528,7 @@ namespace DHS.BOOST.D365.Plugins
             }
             return response;
         }
-
-       }
+    }
 
     public class EntityHelperClass
     {

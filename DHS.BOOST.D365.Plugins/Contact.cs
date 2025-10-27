@@ -141,8 +141,13 @@ namespace DHS.BOOST.D365.Plugins
                 newContactAffiliation["boost_contactid"] = new EntityReference("contact", curContact.Id);
                 newContactAffiliation["boost_organizationid"] = new EntityReference(organizationid.LogicalName, organizationid.Id);
                 string orgName = GetEntityReferenceName(organizationid);
-                Guid newContactAffiliationGuid = service.Create(newContactAffiliation);
                 string fullname = AttributeHelperClass.SafeGetAttribute<string>(curContact, "fullname");
+
+                newContactAffiliation["boost_name"] = fullname + " - " + orgName;
+                tracer.Trace("boost_name=" + fullname + " - " + orgName);
+
+                Guid newContactAffiliationGuid = service.Create(newContactAffiliation);
+                
                 tracer.Trace($"Created New Contact Affiliation for Contact: " + fullname);
             }
             else
