@@ -4,10 +4,10 @@ namespace DHS.BOOST.SubscriptionAPI
 {
 	public static class SubscriptionFactory
 	{
-		public static ISubscription Create(string secureConfig, string unsecureConfig)
+		public static ISubscription Create(string config)
 		{
-			// Check unsecured and secured config first, then environment variables
-			string providerType = GetConfigValue("boost_SUBSCRIPTION_PROVIDER", secureConfig, unsecureConfig)
+			// Check the config first, then environment variables
+			string providerType = ParseConfigString("boost_SUBSCRIPTION_PROVIDER", config)
 								  ?? GetEnvironmentVariableValue("boost_SUBSCRIPTION_PROVIDER")
 								  ?? "mock";
 
@@ -16,10 +16,10 @@ namespace DHS.BOOST.SubscriptionAPI
 			switch (providerType.ToLowerInvariant())
 			{
 				case "granicus":
-					var apiBaseUrl = GetConfigValue("boost_GRANICUS_API_URL", secureConfig, unsecureConfig)
+					var apiBaseUrl = ParseConfigString("boost_GRANICUS_API_URL", config)
 									?? GetEnvironmentVariableValue("boost_GRANICUS_API_URL")
 									?? throw new ArgumentException("boost_GRANICUS_API_URL is required.");
-					var apiKey = GetConfigValue("boost_GRANICUS_API_Key", secureConfig, unsecureConfig)
+					var apiKey = ParseConfigString("boost_GRANICUS_API_Key", config)
 									?? GetEnvironmentVariableValue("boost_GRANICUS_API_Key")
 									?? throw new ArgumentException("boost_GRANICUS_API_Key is required.");
 					service = new GranicusSubscription(apiBaseUrl, apiKey);
