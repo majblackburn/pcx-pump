@@ -102,6 +102,7 @@ namespace DHS.BOOST.D365.Plugins
                         }
 
                         //create contact affiliation if organization is changed
+                        //todo: split into 2 mothods: 1. check if is changed 2. creation function
                         if (organizationid != null && !organizationid.Equals(pre_organizationid))
                         {
                             Entity newContactAffiliation = new Entity("boost_contactaffiliation");
