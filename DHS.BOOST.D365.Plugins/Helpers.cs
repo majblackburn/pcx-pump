@@ -533,7 +533,7 @@ namespace DHS.BOOST.D365.Plugins
 
     public class EntityHelperClass
     {
-        // NEW GENERIC METHOD: retrieve entities of type T by matching a field value.
+        //GENERIC METHOD: retrieve entities of type T by matching a field value.
         public static List<T> RetrieveEntitiesByField<T>(IOrganizationService service, ITracingService logger, string lookupEntityName, string matchFieldName, object matchedValue) where T : Entity, new()
         {
             if (service == null) throw new ArgumentNullException(nameof(service));
@@ -603,17 +603,6 @@ namespace DHS.BOOST.D365.Plugins
 
             // If still null, return empty
             if (conditionValue == null) return result;
-
-            //var query = new QueryExpression(lookupEntityName)
-            //{
-            //    ColumnSet = new ColumnSet(true),
-            //    TopCount = topCount
-            //};
-
-            //// Use equality comparison
-            //query.Criteria.AddCondition(new ConditionExpression(matchFieldName, ConditionOperator.Equal, conditionValue));
-            //query.Criteria.AddCondition("statecode", ConditionOperator.Equal, 0);
-
 
             var results = new List<Entity>();
 

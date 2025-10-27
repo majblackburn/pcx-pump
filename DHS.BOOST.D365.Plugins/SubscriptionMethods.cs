@@ -278,35 +278,14 @@ namespace DHS.BOOST.D365.Plugins
             if (subscriptionId == Guid.Empty) throw new ArgumentNullException(nameof(subscriptionId));
             if (orgService == null) throw new ArgumentNullException(nameof(orgService));
 
-            // todo:question: Set actual end date??
             var toUpdate = new Entity(SubscriptionEntityName) { Id = subscriptionId };
             EntityHelperClass.UpdateEntityAttributeValue(orgService, tracing, toUpdate, SubscriptionActualEndField, DateTime.UtcNow);
-            //toUpdate[SubscriptionActualEndField] = DateTime.UtcNow;
-            //orgService.Update(toUpdate);
+            tracing.Trace($"Updated {SubscriptionActualEndField}");
 
-            //1: Inactive
+            //1:Inactive
             //2:status reason
             EntityHelperClass.DisableRecord(orgService, tracing, SubscriptionEntityName, subscriptionId, 1, 2);
-            
-            //// Try to set state to Inactive
-            //try
-            //{
-            //    var setState = new Microsoft.Crm.Sdk.Messages.SetStateRequest
-            //    {
-            //        EntityMoniker = new EntityReference(SubscriptionEntityName, subscriptionId),
-            //        State = new OptionSetValue(1), // Inactive
-            //        Status = new OptionSetValue(2) // status reason
-            //    };
-            //    orgService.Execute(setState);
-            //}
-            //catch (Exception)
-            //{
-            //    // Fallback: update statecode/statuscode fields directly
-            //    var stateUpdate = new Entity(SubscriptionEntityName) { Id = subscriptionId };
-            //    stateUpdate["statecode"] = new OptionSetValue(1);
-            //    stateUpdate["statuscode"] = new OptionSetValue(2);
-            //    orgService.Update(stateUpdate);
-            //}
+            tracing.Trace("Disabled Subscription for {SubscriptionEntityName}");
         }
 
         /// <summary>

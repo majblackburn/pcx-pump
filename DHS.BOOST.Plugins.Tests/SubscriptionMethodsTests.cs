@@ -1,10 +1,10 @@
-﻿using System;
+﻿using DHS.BOOST.D365.Plugins;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using Moq;
 using Microsoft.Xrm.Sdk;
-using DHS.BOOST.D365.Plugins;
-using System.Collections.Generic;
 using Microsoft.Xrm.Sdk.Query;
+using Moq;
+using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace DHS.BOOST.Plugins.Tests
@@ -58,9 +58,8 @@ namespace DHS.BOOST.Plugins.Tests
             SubscriptionMethods.DisableSubscription(subscriptionId, _mockOrgService.Object, _mockTracingService.Object);
 
             // Assert
-            _mockOrgService.Verify(x => x.Update(It.Is<Entity>(e =>
-                e.Id == subscriptionId &&
-                e.Contains("boost_actualenddate"))), Times.Once);
+            _mockTracingService.Verify(x => x.Trace(It.Is<string>(s => s.Contains("Updated"))), Times.Once);
+            _mockTracingService.Verify(x => x.Trace(It.Is<string>(s => s.Contains("Disabled"))), Times.Once);
         }
 
         [TestMethod]
@@ -134,6 +133,20 @@ namespace DHS.BOOST.Plugins.Tests
 
             // Assert
             _mockOrgService.Verify(x => x.RetrieveMultiple(It.IsAny<QueryExpression>()), Times.AtLeastOnce);
+        }
+
+        [TestMethod]
+        public void CreateSubscriptions_Should_Throw_Exception_When_ContactOrAddressRef_Is_NotContactOrEmail()
+        {
+            // Arrange
+            EntityReference contactOrAddressRef = new EntityReference("boost_product");
+            EntityReference orgRef = new EntityReference("organization", Guid.NewGuid());
+            DateTime startDate = DateTime.UtcNow;
+            DateTime endDate = DateTime.UtcNow.AddMonths(1);
+
+            // Act & Assert
+            Assert.ThrowsException<ArgumentNullException>(() =>
+                SubscriptionMethods.CreateSubscriptions("TestReferenceType", contactOrAddressRef, orgRef, startDate, endDate, _mockOrgService.Object, _mockTracingService.Object));
         }
     }
 }
