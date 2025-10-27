@@ -128,6 +128,8 @@ namespace DHS.BOOST.D365.Plugins
                 tracer.Trace($"Created New Contact Affiliation {newContactAffiliationGuid} for Contact: {fullname}");
             }
         }
+
+        //todo: split into 2 functions: 1. check if changed. 2. create record
         private void OnOrgChange(Entity preContact, Entity curContact) 
         {
             tracer.Trace("OnOrgChange()");
