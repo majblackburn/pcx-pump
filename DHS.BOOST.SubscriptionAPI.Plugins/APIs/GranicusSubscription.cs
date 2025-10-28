@@ -1,9 +1,4 @@
-﻿//using Newtonsoft.Json.Linq;
-//using System.Net.Http;
-//using System.Net.Http.Headers;
-//using System.Net.Http.Json;
-//using System.Threading.Tasks;
-
+﻿
 namespace DHS.BOOST.SubscriptionAPI
 {
 	public class GranicusSubscription : ISubscription
