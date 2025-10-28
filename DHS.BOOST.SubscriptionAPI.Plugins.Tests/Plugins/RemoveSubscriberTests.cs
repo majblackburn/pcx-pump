@@ -11,7 +11,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		{
 			// Arrange
 			SetupContactSubscription(); // sets SubscriberId = user@example.com, TopicId = topic123
-			var plugin = new RemoveSubscriber(SUBSCRIPTION_PROVIDER, null);
+			var plugin = new RemoveSubscriber(null, null);
 
 			SubscriptionService.Setup(s => s.RemoveSubscriber("user@example.com", "topic123"))
 							   .Returns(true);
@@ -21,14 +21,14 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 
 			// Assert
 			Assert.IsTrue((bool)Context.Object.OutputParameters["success"]);
-			StringAssert.Contains((string)Context.Object.OutputParameters["message"], "Removed subscriber id");
+			StringAssert.Contains((string)Context.Object.OutputParameters["message"], "has been successfully removed from topic");
 		}
 
 		[TestMethod]
 		public void RemoveSubscriber_ShouldCaptureException_WhenTargetMissing()
 		{
 			// Arrange
-			var plugin = new RemoveSubscriber(SUBSCRIPTION_PROVIDER, null);
+			var plugin = new RemoveSubscriber(null, null);
 
 			Context.SetupGet(c => c.InputParameters).Returns(new ParameterCollection()); // No Target
 			Context.SetupGet(c => c.OutputParameters).Returns(new ParameterCollection());

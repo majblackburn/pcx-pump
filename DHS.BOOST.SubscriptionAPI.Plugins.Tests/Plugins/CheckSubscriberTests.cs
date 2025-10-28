@@ -10,7 +10,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		public void CheckSubscriber_ShouldSetOutputParameters_WhenSubscribed()
 		{
 			SetupContactSubscription();
-			var plugin = new CheckSubscriber(SUBSCRIPTION_PROVIDER, null);
+			var plugin = new CheckSubscriber(null, null);
 
 			SubscriptionService.Setup(s => s.CheckSubscriber("user@example.com", "topic123"))
 							   .Returns(true);
@@ -18,28 +18,28 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 			plugin.Execute(ServiceProvider.Object);
 
 			Assert.IsTrue((bool)Context.Object.OutputParameters["isSubscribed"]);
-			StringAssert.Contains((string)Context.Object.OutputParameters["message"], "has a subscription");
+			StringAssert.Contains((string)Context.Object.OutputParameters["message"], "is subscribed to topic");
 		}
 
 		[TestMethod]
 		public void CheckSubscriber_ShouldSetOutputParameters_WhenNotSubscribed()
 		{
 			SetupContactSubscription();
-			var plugin = new CheckSubscriber(SUBSCRIPTION_PROVIDER, null);
+			var plugin = new CheckSubscriber(null, null);
 
 			SubscriptionService.Setup(s => s.CheckSubscriber("user@example.com", "topic123"))
 							   .Returns(false);
 
 			plugin.Execute(ServiceProvider.Object);
 
-			Assert.IsTrue((bool)Context.Object.OutputParameters["isSubscribed"]);
-			StringAssert.Contains((string)Context.Object.OutputParameters["message"], "has a subscription");
+			Assert.IsFalse((bool)Context.Object.OutputParameters["isSubscribed"]);
+			StringAssert.Contains((string)Context.Object.OutputParameters["message"], "is not subscribed to topic");
 		}
 
 		[TestMethod]
 		public void CheckSubscriber_ShouldCaptureException_WhenTargetMissing()
 		{
-			var plugin = new CheckSubscriber(SUBSCRIPTION_PROVIDER, null);
+			var plugin = new CheckSubscriber(null, null);
 			Context.SetupGet(c => c.InputParameters).Returns(new ParameterCollection());
 			Context.SetupGet(c => c.OutputParameters).Returns(new ParameterCollection());
 

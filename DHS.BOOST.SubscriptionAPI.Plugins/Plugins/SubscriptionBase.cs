@@ -32,8 +32,11 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 
 			// Initialize SubscriptionService
 			string config = !string.IsNullOrWhiteSpace(_secureConfig) ? _secureConfig : _unsecureConfig;
-			SubscriptionService = SubscriptionFactory.Create(config)
+			SubscriptionFactory factory = new SubscriptionFactory(orgService);
+			SubscriptionService = factory.Create(config)
 				?? throw new InvalidPluginExecutionException("Failed to initialize ISubscription provider.");
+
+			TracingService.Trace($"Subscription Service Provider: {SubscriptionService.GetType()}");
 
 			// Validate Target
 			if (!Context.InputParameters.Contains("Target"))

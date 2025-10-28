@@ -21,9 +21,9 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 					SubscriberId,
 					TopicId);
 
-				message = isSubscribed 
-							? $"Subscriber id: {SubscriberId} has a subscription to topic id: {TopicId}."
-							: $"Subscriber id: {SubscriberId} doesn't have a subscription to topic id: {TopicId}.";
+				message = isSubscribed
+					? $"Subscriber '{SubscriberId}' is subscribed to topic '{TopicId}'."
+					: $"Subscriber '{SubscriberId}' is not subscribed to topic '{TopicId}'.";
 			}
 			catch (Exception ex)
 			{

@@ -8,7 +8,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 {
 	public abstract class SubscriptionPluginTestBase
 	{
-		protected const string SUBSCRIPTION_PROVIDER = "mock";
+		//protected const string SUBSCRIPTION_PROVIDER = "mock";
 
 		protected Mock<IServiceProvider> ServiceProvider;
 		protected Mock<IPluginExecutionContext> Context;

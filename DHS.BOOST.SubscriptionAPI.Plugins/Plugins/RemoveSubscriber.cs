@@ -21,7 +21,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 					SubscriberId,
 					TopicId);
 
-				message = $"Removed subscriber id: {SubscriberId} from topic id: {TopicId}.";
+				message = $"Subscriber '{SubscriberId}' has been successfully removed from topic '{TopicId}'.";
 			}
 			catch (Exception ex)
 			{

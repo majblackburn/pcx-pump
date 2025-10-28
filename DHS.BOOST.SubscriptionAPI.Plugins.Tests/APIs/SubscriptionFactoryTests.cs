@@ -1,5 +1,9 @@
-using System;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Microsoft.Xrm.Sdk;
+using Microsoft.Xrm.Sdk.Query;
+using Moq;
+using System;
+using System.Collections.Generic;
 
 namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 {
@@ -10,42 +14,29 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		private const string ApiUrlVar = "boost_GRANICUS_API_URL";
 		private const string ApiKeyVar = "boost_GRANICUS_API_Key";
 
-		private string _originalProvider;
-		private string _originalApiUrl;
-		private string _originalApiKey;
+		protected Mock<IOrganizationService> OrgService;
+		protected List<Entity> SeededEntities;
 
 		[TestInitialize]
 		public void TestInitialize()
 		{
-			_originalProvider = Environment.GetEnvironmentVariable(ProviderVar);
-			_originalApiUrl = Environment.GetEnvironmentVariable(ApiUrlVar);
-			_originalApiKey = Environment.GetEnvironmentVariable(ApiKeyVar);
-
-			// Clear values for isolation
-			Environment.SetEnvironmentVariable(ProviderVar, null);
-			Environment.SetEnvironmentVariable(ApiUrlVar, null);
-			Environment.SetEnvironmentVariable(ApiKeyVar, null);
-		}
-
-		[TestCleanup]
-		public void TestCleanup()
-		{
-			Environment.SetEnvironmentVariable(ProviderVar, _originalProvider);
-			Environment.SetEnvironmentVariable(ApiUrlVar, _originalApiUrl);
-			Environment.SetEnvironmentVariable(ApiKeyVar, _originalApiKey);
+			OrgService = new Mock<IOrganizationService>();
+			SeededEntities = new List<Entity>();
 		}
 
 		[TestMethod]
 		public void Create_ShouldReturnMock_WhenConfigIsNullOrEmpty()
 		{
 			// Arrange — Set temporary test environment values
-			Environment.SetEnvironmentVariable(ProviderVar, "mock");
-			Environment.SetEnvironmentVariable(ApiUrlVar, "");
-			Environment.SetEnvironmentVariable(ApiKeyVar, "");
-			
+			ClearSeededEnvironmentVariables();
+			SeedEnvironmentVariable(ProviderVar, "mock");
+			SeedEnvironmentVariable(ApiUrlVar, "");
+			SeedEnvironmentVariable(ApiKeyVar, "");
+
 			// Act
-			var svc1 = SubscriptionFactory.Create(null);
-			var svc2 = SubscriptionFactory.Create(string.Empty);
+			var factory = new SubscriptionFactory(OrgService.Object);
+			var svc1 = factory.Create(null);
+			var svc2 = factory.Create(string.Empty);
 
 			// Assert
 			Assert.IsNotNull(svc1, "Service should not be null when config is null.");
@@ -58,8 +49,11 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		[TestMethod]
 		public void Create_ShouldReturnMock_WhenProviderIsMock()
 		{
+			ClearSeededEnvironmentVariables();
+
 			var config = $"{ProviderVar}=mock";
-			var svc = SubscriptionFactory.Create(config);
+			var factory = new SubscriptionFactory(OrgService.Object);
+			var svc = factory.Create(config);
 
 			Assert.IsNotNull(svc);
 			Assert.IsInstanceOfType(svc, typeof(MockSubscription));
@@ -68,8 +62,11 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		[TestMethod]
 		public void Create_ShouldReturnGranicus_WhenValidConfigProvided()
 		{
+			ClearSeededEnvironmentVariables();
+
 			var config = $"{ProviderVar}=granicus;{ApiUrlVar}=https://api.example.com;{ApiKeyVar}=secret";
-			var svc = SubscriptionFactory.Create(config);
+			var factory = new SubscriptionFactory(OrgService.Object);
+			var svc = factory.Create(config);
 
 			Assert.IsNotNull(svc);
 			Assert.IsInstanceOfType(svc, typeof(GranicusSubscription));
@@ -78,25 +75,31 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		[TestMethod]
 		public void Create_ShouldThrow_WhenGranicusApiUrlMissing()
 		{
+			ClearSeededEnvironmentVariables();
+
 			var config = $"{ProviderVar}=granicus;{ApiKeyVar}=secret";
 			try
 			{
-				SubscriptionFactory.Create(config);
+				var factory = new SubscriptionFactory(OrgService.Object);
+				var svc = factory.Create(config);
 				Assert.Fail("Expected an exception due to missing API URL.");
 			}
 			catch (ArgumentException ex)
 			{
-				StringAssert.Contains(ex.Message, ApiUrlVar, "Missing API URL message mismatch.");
+				StringAssert.Contains(ex.Message, ApiUrlVar, "is required.");
 			}
 		}
 
 		[TestMethod]
 		public void Create_ShouldThrow_WhenGranicusApiKeyMissing()
 		{
+			ClearSeededEnvironmentVariables();
+
 			var config = $"{ProviderVar}=granicus;{ApiUrlVar}=https://api.example.com";
 			try
 			{
-				SubscriptionFactory.Create(config);
+				var factory = new SubscriptionFactory(OrgService.Object);
+				var svc = factory.Create(config);
 				Assert.Fail("Expected an exception due to missing API key.");
 			}
 			catch (ArgumentException ex)
@@ -108,13 +111,61 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		[TestMethod]
 		public void Create_ShouldUseEnvironmentVariables_WhenConfigIsMissing()
 		{
-			Environment.SetEnvironmentVariable(ProviderVar, "granicus");
-			Environment.SetEnvironmentVariable(ApiUrlVar, "https://env.example.com");
-			Environment.SetEnvironmentVariable(ApiKeyVar, "env-secret");
+			ClearSeededEnvironmentVariables();
 
-			var svc = SubscriptionFactory.Create(null);
+			SeedEnvironmentVariable(ProviderVar, "granicus");
+			SeedEnvironmentVariable(ApiUrlVar, "https://env.example.com");
+			SeedEnvironmentVariable(ApiKeyVar, "env-secret");
+
+			var factory = new SubscriptionFactory(OrgService.Object);
+			var svc = factory.Create(null);
 			Assert.IsNotNull(svc);
 			Assert.IsInstanceOfType(svc, typeof(GranicusSubscription));
+		}
+
+
+		/// <summary>
+		/// Helper to seed environment variable definition + runtime value.
+		/// </summary>
+		private void SeedEnvironmentVariable(
+			string schemaName,
+			string runtimeValue = null,
+			string defaultValue = null)
+		{
+			var entity = new Entity("environmentvariabledefinition")
+			{
+				Id = Guid.NewGuid()
+			};
+
+			if (!string.IsNullOrEmpty(defaultValue))
+				entity["defaultvalue"] = defaultValue;
+
+			if (!string.IsNullOrEmpty(runtimeValue))
+			{
+				// Create linked runtime value
+				var aliasedValue = new AliasedValue("environmentvariablevalue", "value", runtimeValue);
+				entity["value.value"] = aliasedValue;
+			}
+
+			SeededEntities.Add(entity);
+
+			// Setup RetrieveMultiple to return current seeded entities
+			OrgService
+				.Setup(s => s.RetrieveMultiple(It.IsAny<QueryExpression>()))
+				.Returns(() =>
+				{
+					var collection = new EntityCollection();
+					collection.Entities.AddRange(SeededEntities);
+					return collection;
+				});
+		}
+
+		/// <summary>
+		/// Clears all seeded environment variables.
+		/// </summary>
+		private void ClearSeededEnvironmentVariables()
+		{
+			SeededEntities.Clear();
 		}
 	}
 }

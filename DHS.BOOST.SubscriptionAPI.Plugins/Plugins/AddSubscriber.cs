@@ -21,7 +21,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 					SubscriberId,
 					TopicId);
 
-				message = $"Added subscriber id: {SubscriberId} to topic id: {TopicId}.";
+				message = $"Subscriber '{SubscriberId}' has been successfully added to topic '{TopicId}'.";
 			}
 			catch (Exception ex)
 			{

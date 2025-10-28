@@ -11,7 +11,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		{
 			// Arrange
 			SetupContactSubscription();
-			var plugin = new AddSubscriber(SUBSCRIPTION_PROVIDER, null);
+			var plugin = new AddSubscriber(null, null);
 
 			SubscriptionService.Setup(s => s.AddSubscriber("user@example.com", "topic123"))
 							   .Returns(true);
@@ -21,14 +21,14 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 
 			// Assert
 			Assert.IsTrue((bool)Context.Object.OutputParameters["success"]);
-			StringAssert.Contains((string)Context.Object.OutputParameters["message"], "Added subscriber id");
+			StringAssert.Contains((string)Context.Object.OutputParameters["message"], "has been successfully added to topic");
 		}
 
 		[TestMethod]
 		public void AddSubscriber_ShouldCaptureException_WhenTargetMissing()
 		{
 			// Arrange
-			var plugin = new AddSubscriber(SUBSCRIPTION_PROVIDER, null);
+			var plugin = new AddSubscriber(null, null);
 			Context.SetupGet(c => c.InputParameters).Returns(new ParameterCollection()); // Missing Target
 			Context.SetupGet(c => c.OutputParameters).Returns(new ParameterCollection());
 

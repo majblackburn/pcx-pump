@@ -1,14 +1,23 @@
-﻿using System;
+﻿using DHS.BOOST.SubscriptionAPI.Plugins;
+using Microsoft.Xrm.Sdk;
+using System;
 
 namespace DHS.BOOST.SubscriptionAPI
 {
-	public static class SubscriptionFactory
+	public class SubscriptionFactory
 	{
-		public static ISubscription Create(string config)
+		private readonly IOrganizationService _orgService;
+
+		public SubscriptionFactory(IOrganizationService orgService)
+		{
+			_orgService = orgService;
+		}
+
+		public ISubscription Create(string config)
 		{
 			// Check the config first, then environment variables
-			string providerType = ParseConfigString("boost_SUBSCRIPTION_PROVIDER", config)
-								  ?? GetEnvironmentVariableValue("boost_SUBSCRIPTION_PROVIDER")
+			string providerType = GetConfigValue("boost_SUBSCRIPTION_PROVIDER", config)
+								  ?? EnvironmentVariableHelper.GetEnvironmentVariableValue(_orgService, "boost_SUBSCRIPTION_PROVIDER")
 								  ?? "mock";
 
 			ISubscription service;
@@ -16,11 +25,11 @@ namespace DHS.BOOST.SubscriptionAPI
 			switch (providerType.ToLowerInvariant())
 			{
 				case "granicus":
-					var apiBaseUrl = ParseConfigString("boost_GRANICUS_API_URL", config)
-									?? GetEnvironmentVariableValue("boost_GRANICUS_API_URL")
+					var apiBaseUrl = GetConfigValue("boost_GRANICUS_API_URL", config)
+									?? EnvironmentVariableHelper.GetEnvironmentVariableValue(_orgService, "boost_GRANICUS_API_URL")
 									?? throw new ArgumentException("boost_GRANICUS_API_URL is required.");
-					var apiKey = ParseConfigString("boost_GRANICUS_API_Key", config)
-									?? GetEnvironmentVariableValue("boost_GRANICUS_API_Key")
+					var apiKey = GetConfigValue("boost_GRANICUS_API_Key", config)
+									?? EnvironmentVariableHelper.GetEnvironmentVariableValue(_orgService, "boost_GRANICUS_API_Key")
 									?? throw new ArgumentException("boost_GRANICUS_API_Key is required.");
 					service = new GranicusSubscription(apiBaseUrl, apiKey);
 					break;
@@ -33,17 +42,7 @@ namespace DHS.BOOST.SubscriptionAPI
 			return service;
 		}
 
-		private static string GetConfigValue(string key, string secureConfig, string unsecureConfig)
-		{
-			string value = ParseConfigString(key, secureConfig);
-			if (!string.IsNullOrWhiteSpace(value))
-				return value;
-
-			value = ParseConfigString(key, unsecureConfig);
-			return value;
-		}
-
-		private static string ParseConfigString(string key, string config)
+		private static string GetConfigValue(string key, string config)
 		{
 			if (string.IsNullOrWhiteSpace(config))
 				return null;
@@ -56,11 +55,6 @@ namespace DHS.BOOST.SubscriptionAPI
 					return parts[1].Trim();
 			}
 			return null;
-		}
-
-		private static string GetEnvironmentVariableValue(string name)
-		{
-			return Environment.GetEnvironmentVariable(name);
 		}
 	}
 }
