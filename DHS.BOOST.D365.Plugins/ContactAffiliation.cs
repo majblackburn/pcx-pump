@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Runtime.ConstrainedExecution;
 
 namespace DHS.BOOST.D365.Plugins
 {
@@ -23,36 +24,50 @@ namespace DHS.BOOST.D365.Plugins
         private const string ContactAffiliationEntityName = "boost_contactaffiliation";
         public void Execute(IServiceProvider serviceProvider)
         {
-            var tracing = (ITracingService)serviceProvider.GetService(typeof(ITracingService));
+            var tracer = (ITracingService)serviceProvider.GetService(typeof(ITracingService));
             var context = (IPluginExecutionContext)serviceProvider.GetService(typeof(IPluginExecutionContext));
             var factory = (IOrganizationServiceFactory)serviceProvider.GetService(typeof(IOrganizationServiceFactory));
             var orgService = factory.CreateOrganizationService(context.UserId);
 
             try
             {
-                if (!string.Equals(context.PrimaryEntityName, ContactAffiliationEntityName, StringComparison.OrdinalIgnoreCase))
+                if (context.InputParameters.Contains("Target") && context.InputParameters["Target"] is Entity)
                 {
-                    tracing.Trace("PrimaryEntityName is not Contact Affiliation. Exiting.");
-                    return;
+                    if (!string.Equals(context.PrimaryEntityName, ContactAffiliationEntityName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return;//ignore if it is not affiliation
+                    }
+
+                    tracer.Trace($"Subscription: Message={context.MessageName}, Stage={context.Stage}, Mode={context.Mode}");
+                    var message = context.MessageName.ToLowerInvariant();
+
+                    switch (message)
+                    {
+                        case "create":
+                            HandleCreate(context, orgService, tracer);
+                            break;
+                        case "update":
+                            HandleUpdate(context, orgService, tracer);
+                            break;
+                        case "delete":
+                            HandleDelete(context, orgService, tracer);
+                            break;
+                        default:
+                            tracer.Trace("Message not handled by this plugin.");
+                            break;
+                    }
                 }
-
-                tracing.Trace($"Subscription: Message={context.MessageName}, Stage={context.Stage}, Mode={context.Mode}");
-                var message = context.MessageName.ToLowerInvariant();
-
-                switch (message)
+                else if (context.InputParameters.Contains("Target") && context.InputParameters["Target"] is EntityReference targetRef)
                 {
-                    case "create":
-                        HandleCreate(context, orgService, tracing);
-                        break;
-                    case "update":
-                        HandleUpdate(context, orgService, tracing);
-                        break;
-                    case "delete":
-                        HandleDelete(context, orgService, tracing);
-                        break;
-                    default:
-                        tracing.Trace("Message not handled by this plugin.");
-                        break;
+                    switch (context.MessageName)
+                    {
+                        case "delete":
+                            HandleDelete(context, orgService, tracer);
+                            break;
+                        default:
+                            tracer.Trace("Contact plugin: Message {0} not handled.", context.MessageName);
+                            break;
+                    }
                 }
             }
             catch (InvalidPluginExecutionException)
@@ -61,7 +76,7 @@ namespace DHS.BOOST.D365.Plugins
             }
             catch (Exception ex)
             {
-                tracing.Trace($"Subscription plguin failed: {ex}");
+                tracer.Trace($"Subscription plguin failed: {ex}");
                 throw new InvalidPluginExecutionException($"Subscription plguin error: {ex.Message}", ex);
             }
         }

@@ -806,85 +806,85 @@ namespace DHS.BOOST.D365.Plugins
                     }
                     else
                     {
-                        switch (metadata.AttributeType.Value)
-                        {
-                            case AttributeTypeCode.String:
-                            case AttributeTypeCode.Memo:
-                                if (fieldValue is string s) crmValue = s;
-                                else throw new ArgumentException($"Field '{fieldName}' expects a string but value is {fieldValue.GetType().Name}.");
-                                break;
+                            switch (metadata.AttributeType.Value)
+                            {
+                                case AttributeTypeCode.String:
+                                case AttributeTypeCode.Memo:
+                                    if (fieldValue is string s) crmValue = s;
+                                    else throw new ArgumentException($"Field '{fieldName}' expects a string but value is {fieldValue.GetType().Name}.");
+                                    break;
 
-                            case AttributeTypeCode.DateTime:
-                                if (fieldValue is DateTime dt) crmValue = dt;
-                                else if (fieldValue is string st && DateTime.TryParse(st, out DateTime parsedDt)) crmValue = parsedDt;
-                                else throw new ArgumentException($"Field '{fieldName}' expects a DateTime but value is {fieldValue.GetType().Name}.");
-                                break;
+                                case AttributeTypeCode.DateTime:
+                                    if (fieldValue is DateTime dt) crmValue = dt;
+                                    else if (fieldValue is string st && DateTime.TryParse(st, out DateTime parsedDt)) crmValue = parsedDt;
+                                    else throw new ArgumentException($"Field '{fieldName}' expects a DateTime but value is {fieldValue.GetType().Name}.");
+                                    break;
 
-                            case AttributeTypeCode.Lookup:
-                            case AttributeTypeCode.Customer:
-                            case AttributeTypeCode.Owner:
-                                // require EntityReference for lookups; Guid alone is insufficient (missing target logical name)
-                                if (fieldValue is EntityReference er) crmValue = er;
-                                else throw new ArgumentException($"Field '{fieldName}' is a lookup and requires an EntityReference. Provided type: {fieldValue.GetType().Name}.");
-                                break;
+                                case AttributeTypeCode.Lookup:
+                                case AttributeTypeCode.Customer:
+                                case AttributeTypeCode.Owner:
+                                    // require EntityReference for lookups; Guid alone is insufficient (missing target logical name)
+                                    if (fieldValue is EntityReference er) crmValue = er;
+                                    else throw new ArgumentException($"Field '{fieldName}' is a lookup and requires an EntityReference. Provided type: {fieldValue.GetType().Name}.");
+                                    break;
 
-                            case AttributeTypeCode.Picklist:
-                            case AttributeTypeCode.State:
-                            case AttributeTypeCode.Status:
-                                if (fieldValue is OptionSetValue osv) crmValue = osv;
-                                else if (fieldValue is int i) crmValue = new OptionSetValue(i);
-                                else if (fieldValue is string str && int.TryParse(str, out int parsedInt)) crmValue = new OptionSetValue(parsedInt);
-                                else throw new ArgumentException($"Field '{fieldName}' is an OptionSet and expects an integer or OptionSetValue. Provided type: {fieldValue.GetType().Name}.");
-                                break;
+                                case AttributeTypeCode.Picklist:
+                                case AttributeTypeCode.State:
+                                case AttributeTypeCode.Status:
+                                    if (fieldValue is OptionSetValue osv) crmValue = osv;
+                                    else if (fieldValue is int i) crmValue = new OptionSetValue(i);
+                                    else if (fieldValue is string str && int.TryParse(str, out int parsedInt)) crmValue = new OptionSetValue(parsedInt);
+                                    else throw new ArgumentException($"Field '{fieldName}' is an OptionSet and expects an integer or OptionSetValue. Provided type: {fieldValue.GetType().Name}.");
+                                    break;
 
-                            case AttributeTypeCode.Boolean:
-                                if (fieldValue is bool b) crmValue = b;
-                                else if (fieldValue is string bs && bool.TryParse(bs, out bool pb)) crmValue = pb;
-                                else throw new ArgumentException($"Field '{fieldName}' expects a boolean but value is {fieldValue.GetType().Name}.");
-                                break;
+                                case AttributeTypeCode.Boolean:
+                                    if (fieldValue is bool b) crmValue = b;
+                                    else if (fieldValue is string bs && bool.TryParse(bs, out bool pb)) crmValue = pb;
+                                    else throw new ArgumentException($"Field '{fieldName}' expects a boolean but value is {fieldValue.GetType().Name}.");
+                                    break;
 
-                            case AttributeTypeCode.Integer:
-                                if (fieldValue is int ii) crmValue = ii;
-                                else if (fieldValue is short sh) crmValue = Convert.ToInt32(sh);
-                                else if (fieldValue is long lg) crmValue = Convert.ToInt32(lg);
-                                else if (fieldValue is string intsStr && int.TryParse(intsStr, out int pInt)) crmValue = pInt;
-                                else throw new ArgumentException($"Field '{fieldName}' expects an integer but value is {fieldValue.GetType().Name}.");
-                                break;
+                                case AttributeTypeCode.Integer:
+                                    if (fieldValue is int ii) crmValue = ii;
+                                    else if (fieldValue is short sh) crmValue = Convert.ToInt32(sh);
+                                    else if (fieldValue is long lg) crmValue = Convert.ToInt32(lg);
+                                    else if (fieldValue is string intsStr && int.TryParse(intsStr, out int pInt)) crmValue = pInt;
+                                    else throw new ArgumentException($"Field '{fieldName}' expects an integer but value is {fieldValue.GetType().Name}.");
+                                    break;
 
-                            case AttributeTypeCode.Decimal:
-                                if (fieldValue is decimal dec) crmValue = dec;
-                                else if (fieldValue is double db) crmValue = Convert.ToDecimal(db);
-                                else if (fieldValue is string decStr && decimal.TryParse(decStr, out decimal pDec)) crmValue = pDec;
-                                else throw new ArgumentException($"Field '{fieldName}' expects a decimal but value is {fieldValue.GetType().Name}.");
-                                break;
+                                case AttributeTypeCode.Decimal:
+                                    if (fieldValue is decimal dec) crmValue = dec;
+                                    else if (fieldValue is double db) crmValue = Convert.ToDecimal(db);
+                                    else if (fieldValue is string decStr && decimal.TryParse(decStr, out decimal pDec)) crmValue = pDec;
+                                    else throw new ArgumentException($"Field '{fieldName}' expects a decimal but value is {fieldValue.GetType().Name}.");
+                                    break;
 
-                            case AttributeTypeCode.Double:
-                                if (fieldValue is double d) crmValue = d;
-                                else if (fieldValue is float f) crmValue = Convert.ToDouble(f);
-                                else if (fieldValue is string dStr && double.TryParse(dStr, out double pDbl)) crmValue = pDbl;
-                                else throw new ArgumentException($"Field '{fieldName}' expects a double but value is {fieldValue.GetType().Name}.");
-                                break;
+                                case AttributeTypeCode.Double:
+                                    if (fieldValue is double d) crmValue = d;
+                                    else if (fieldValue is float f) crmValue = Convert.ToDouble(f);
+                                    else if (fieldValue is string dStr && double.TryParse(dStr, out double pDbl)) crmValue = pDbl;
+                                    else throw new ArgumentException($"Field '{fieldName}' expects a double but value is {fieldValue.GetType().Name}.");
+                                    break;
 
-                            case AttributeTypeCode.Money:
-                                if (fieldValue is Money m) crmValue = m;
-                                else if (fieldValue is decimal decm) crmValue = new Money(decm);
-                                else if (fieldValue is double dm) crmValue = new Money(Convert.ToDecimal(dm));
-                                else if (fieldValue is string moneyStr && decimal.TryParse(moneyStr, out decimal pMoney)) crmValue = new Money(pMoney);
-                                else throw new ArgumentException($"Field '{fieldName}' expects a Money or decimal but value is {fieldValue.GetType().Name}.");
-                                break;
+                                case AttributeTypeCode.Money:
+                                    if (fieldValue is Money m) crmValue = m;
+                                    else if (fieldValue is decimal decm) crmValue = new Money(decm);
+                                    else if (fieldValue is double dm) crmValue = new Money(Convert.ToDecimal(dm));
+                                    else if (fieldValue is string moneyStr && decimal.TryParse(moneyStr, out decimal pMoney)) crmValue = new Money(pMoney);
+                                    else throw new ArgumentException($"Field '{fieldName}' expects a Money or decimal but value is {fieldValue.GetType().Name}.");
+                                    break;
 
-                            case AttributeTypeCode.Uniqueidentifier:
-                                if (fieldValue is Guid g) crmValue = g;
-                                else if (fieldValue is string guidStr && Guid.TryParse(guidStr, out Guid parsedGuid)) crmValue = parsedGuid;
-                                else throw new ArgumentException($"Field '{fieldName}' expects a Guid but value is {fieldValue.GetType().Name}.");
-                                break;
+                                case AttributeTypeCode.Uniqueidentifier:
+                                    if (fieldValue is Guid g) crmValue = g;
+                                    else if (fieldValue is string guidStr && Guid.TryParse(guidStr, out Guid parsedGuid)) crmValue = parsedGuid;
+                                    else throw new ArgumentException($"Field '{fieldName}' expects a Guid but value is {fieldValue.GetType().Name}.");
+                                    break;
 
-                            default:
-                                // Fallback: allow if the CLR type of the provided value seems acceptable (best-effort)
-                                crmValue = fieldValue;
-                                logger?.Trace($"Field '{fieldName}': using fallback assignment for metadata type '{metadata.AttributeType}'. Provided CLR type: {fieldValue.GetType().Name}.");
-                                break;
-                        }
+                                default:
+                                    // Fallback: allow if the CLR type of the provided value seems acceptable (best-effort)
+                                    crmValue = fieldValue;
+                                    logger?.Trace($"Field '{fieldName}': using fallback assignment for metadata type '{metadata.AttributeType}'. Provided CLR type: {fieldValue.GetType().Name}.");
+                                    break;
+                            }
                     }
                 }
             }

@@ -58,7 +58,7 @@ namespace DHS.BOOST.Plugins.Tests
             _contextMock.SetupGet(c => c.MessageName).Returns("Create");
             _contextMock.SetupGet(c => c.PrimaryEntityName).Returns("contact");
 
-            Assert.ThrowsException<InvalidPluginExecutionException>(() => plugin.Execute(_serviceProviderMock.Object));
+            _tracingServiceMock.Verify(x => x.Trace(It.IsAny<string>()), Times.Never); //got ignored in code
         }
 
         [TestMethod]
@@ -142,7 +142,7 @@ namespace DHS.BOOST.Plugins.Tests
         public void Execute_Delete_MissingPreImage_ThrowsInvalidPluginExecutionException()
         {
             var plugin = new EmailAddress();
-            var target = new Entity("boost_emailaddress") { Id = Guid.NewGuid() };
+            var target = new EntityReference("boost_emailaddress") { Id = Guid.NewGuid() };
             var inputParameters = new ParameterCollection { { "Target", target } };
 
             _contextMock.SetupGet(c => c.PreEntityImages).Returns(new EntityImageCollection());

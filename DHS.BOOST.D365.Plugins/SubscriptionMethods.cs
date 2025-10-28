@@ -267,14 +267,14 @@ namespace DHS.BOOST.D365.Plugins
                 DisableSubscription(sub.Id, orgService,tracing);
             }
         }
-      
-        
+
+
         /// <summary>
         /// Deactivates a subscription by setting actual end date and transitioning state/status to inactive.
         /// </summary>
         public static void DisableSubscription(Guid subscriptionId, IOrganizationService orgService, ITracingService tracing)
         {
-            tracing.Trace("DisableSubscription()");
+            tracing.Trace("SubscriptionMethods::DisableSubscription()");
             if (subscriptionId == Guid.Empty) throw new ArgumentNullException(nameof(subscriptionId));
             if (orgService == null) throw new ArgumentNullException(nameof(orgService));
 
@@ -287,7 +287,7 @@ namespace DHS.BOOST.D365.Plugins
             {
                 tracing.Trace($"Missing Data."); //for unit test code
             }
-            
+
             tracing.Trace($"Updated {SubscriptionActualEndField}");
 
             //1:Inactive
@@ -392,8 +392,8 @@ namespace DHS.BOOST.D365.Plugins
         {
             tracing.Trace("OnStatusChange()");
             // After loading Pre and Post images:
-            OptionSetValue pre_state = SafeGetAttribute<OptionSetValue>(preEntity, "statecode");
-            OptionSetValue post_state = SafeGetAttribute<OptionSetValue>(curEntity, "statecode");
+            OptionSetValue pre_state = AttributeHelperClass.SafeGetAttribute<OptionSetValue>(preEntity, "statecode");
+            OptionSetValue post_state = AttributeHelperClass.SafeGetAttribute<OptionSetValue>(curEntity, "statecode");
             tracing.Trace($"{curEntity.LogicalName}: Pre statecode: {(pre_state != null ? pre_state.Value.ToString() : "null")}, Post statecode: {(post_state != null ? post_state.Value.ToString() : "null")}");
 
             //get record name for tracing
@@ -401,20 +401,20 @@ namespace DHS.BOOST.D365.Plugins
             switch (curEntity.LogicalName)
             {
                 case "contact":
-                    nameField = SafeGetAttribute<string>(curEntity, "fullname");
+                    nameField = AttributeHelperClass.SafeGetAttribute<string>(curEntity, "fullname");
                     break;
                 case "boost_emailaddress":
-                    nameField = SafeGetAttribute<string>(curEntity, "boost_name");
+                    nameField = AttributeHelperClass.SafeGetAttribute<string>(curEntity, "boost_name");
                     break;
                 case "boost_contactaffiliation":
-                    nameField = SafeGetAttribute<string>(curEntity, "boost_name");
+                    nameField = AttributeHelperClass.SafeGetAttribute<string>(curEntity, "boost_name");
                     break;
                 case ProductEntityName: // "boost_product"
-                    nameField = SafeGetAttribute<string>(curEntity, "boost_name");
+                    nameField = AttributeHelperClass.SafeGetAttribute<string>(curEntity, "boost_name");
                     //todo: Product got disabled
                     break;
                 case SubscriptionEntityName: // todo: if org default product subscription got disabled
-                    nameField = SafeGetAttribute<string>(curEntity, "boost_name");
+                    nameField = AttributeHelperClass.SafeGetAttribute<string>(curEntity, "boost_name");
                     break;
                 default:
                     throw new ArgumentException($"Unsupported entity type: {curEntity.LogicalName}", nameof(curEntity));
@@ -428,20 +428,20 @@ namespace DHS.BOOST.D365.Plugins
                 switch (curEntity.LogicalName)
                 {
                     case "contact":
-                        SubscriptionMethods.DisableContactAddress(new EntityReference(curEntity.LogicalName, curEntity.Id), service, tracing);
+                        DisableContactAddress(new EntityReference(curEntity.LogicalName, curEntity.Id), service, tracing);
                         break;
                     case "boost_emailaddress":
-                        SubscriptionMethods.DisableContactAddress(new EntityReference(curEntity.LogicalName, curEntity.Id), service, tracing);
+                        DisableContactAddress(new EntityReference(curEntity.LogicalName, curEntity.Id), service, tracing);
                         break;
                     case "boost_contactaffiliation": 
-                        EntityReference contactRef= SafeGetAttribute<EntityReference>(curEntity, "boost_contactid");
-                        EntityReference orgRef = SafeGetAttribute<EntityReference>(curEntity, "boost_organizationid");
+                        EntityReference contactRef= AttributeHelperClass.SafeGetAttribute<EntityReference>(curEntity, "boost_contactid");
+                        EntityReference orgRef = AttributeHelperClass.SafeGetAttribute<EntityReference>(curEntity, "boost_organizationid");
                         SubscriptionMethods.DisableAffiliation(contactRef, orgRef, service, tracing);
                         break;
                     case ProductEntityName: // "boost_product"
                         //todo: Product got disabled
                         break;
-                    case SubscriptionEntityName: // todo: if org default product subscription got disabled
+                    case SubscriptionEntityName: //subscription got disabled;
                         break;
                     default:
                         throw new ArgumentException($"Unsupported entity type: {curEntity.LogicalName}", nameof(curEntity));
@@ -465,11 +465,7 @@ namespace DHS.BOOST.D365.Plugins
 
             tracing.Trace($"{curEntity.LogicalName}: was changed.");
         }
-        // Given attribute value for an entity record
-        private static T SafeGetAttribute<T>(Entity e, string field)
-        {
-            return e.Contains(field) ? e.GetAttributeValue<T>(field) : default(T);
-        }
+        
 
         // Pseudocode :
         // 1. Validate input parameters: contactRef, orgRef, orgService. Use tracing fallback if tracing is null.

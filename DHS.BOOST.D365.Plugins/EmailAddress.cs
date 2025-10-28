@@ -30,56 +30,73 @@ namespace DHS.BOOST.D365.Plugins
                 context = (IPluginExecutionContext)serviceProvider.GetService(typeof(IPluginExecutionContext));
                 factory = (IOrganizationServiceFactory)serviceProvider.GetService(typeof(IOrganizationServiceFactory));
                 service = factory.CreateOrganizationService(context.UserId);
-
-                Entity curEmail = (Entity)context.InputParameters["Target"];
-                Entity preEmail = null;
-                tracingService.Trace("EmailAddress plugin started. Message: {0}, Stage: {1}, PrimaryEntityName: {2}", context.MessageName, context.Stage, context.PrimaryEntityName);
-               
-                // Ensure the target entity is of type "Email Address"
-                if (curEmail.LogicalName != "boost_emailaddress")
-                    throw new InvalidPluginExecutionException("This plugin must only be registered on emailaddress");
-
                 // Retrieve configured entity images if present
                 Entity preImage = null;
                 Entity postImage = null;
-                if (context.PreEntityImages != null && context.PreEntityImages.Contains(PreImageName) && context.PreEntityImages[PreImageName] is Entity pi)
-                {
-                    preImage = pi;
-                    tracingService.Trace("PreImage '{0}' found.", PreImageName);
-                }
-                if (context.PostEntityImages != null && context.PostEntityImages.Contains(PostImageName) && context.PostEntityImages[PostImageName] is Entity po)
-                {
-                    postImage = po;
-                    tracingService.Trace("PostImage '{0}' found.", PostImageName);
-                }
 
-                switch (context.MessageName)
+                if (context.InputParameters.Contains("Target") && context.InputParameters["Target"] is Entity)
                 {
-                    case "Create":
-                        HandleCreate(context, service, tracingService, curEmail);
-                        break;
-                    case "Update":
-                        if (context.PreEntityImages.Contains("Image"))
-                            preEmail = context.PreEntityImages["Image"];
-                        else
-                            throw new InvalidPluginExecutionException("Update processing requires a Pre Image for Email Address.");
+                    Entity curEmail = (Entity)context.InputParameters["Target"];
+                    Entity preEmail = null;
 
-                        if (context.PostEntityImages.Contains("Image"))
-                            curEmail = context.PostEntityImages["Image"];
-                        else
-                            throw new InvalidPluginExecutionException("Update processing requires a Post Image for Email Address.");
-                        HandleUpdate(context, service, tracingService, curEmail, preEmail);
-                        break;
-                    case "Delete":
-                        if (context.PreEntityImages.Contains("Image"))
-                            preEmail = context.PreEntityImages["Image"];
-                        else
-                            throw new InvalidPluginExecutionException("Delete processing requires a Pre Image for Email Address.");
-                        HandleDelete(context, service, tracingService, preEmail);
-                        break;
-                    default:
-                        tracingService.Trace("EmailAddress plugin: Message {0} not handled.", context.MessageName);
-                        break;
+                    // Ensure the target entity is of type "Email Address"
+                    if (curEmail.LogicalName != "boost_emailaddress")
+                    {
+                        return; // ignore
+                    }
+
+                    tracingService.Trace("EmailAddress plugin started. Message: {0}, Stage: {1}, PrimaryEntityName: {2}", context.MessageName, context.Stage, context.PrimaryEntityName);
+
+                    if (context.PreEntityImages != null && context.PreEntityImages.Contains(PreImageName) && context.PreEntityImages[PreImageName] is Entity pi)
+                    {
+                        preImage = pi;
+                        tracingService.Trace("PreImage '{0}' found.", PreImageName);
+                    }
+                    if (context.PostEntityImages != null && context.PostEntityImages.Contains(PostImageName) && context.PostEntityImages[PostImageName] is Entity po)
+                    {
+                        postImage = po;
+                        tracingService.Trace("PostImage '{0}' found.", PostImageName);
+                    }
+
+                    switch (context.MessageName)
+                    {
+                        case "Create":
+                            HandleCreate(context, service, tracingService, curEmail);
+                            break;
+                        case "Update":
+                            if (context.PreEntityImages.Contains("Image"))
+                                preEmail = context.PreEntityImages["Image"];
+                            else
+                                throw new InvalidPluginExecutionException("Update processing requires a Pre Image for Email Address.");
+
+                            if (context.PostEntityImages.Contains("Image"))
+                                curEmail = context.PostEntityImages["Image"];
+                            else
+                                throw new InvalidPluginExecutionException("Update processing requires a Post Image for Email Address.");
+                            HandleUpdate(context, service, tracingService, curEmail, preEmail);
+                            break;
+                        
+                        default:
+                            tracingService.Trace("EmailAddress plugin: Message {0} not handled.", context.MessageName);
+                            break;
+                    }
+                }
+                else if (context.InputParameters.Contains("Target") && context.InputParameters["Target"] is EntityReference targetRef)
+                {
+                    switch (context.MessageName)
+                    {
+                        case "Delete":
+                            if (context.PreEntityImages.Contains("Image"))
+                                preImage = context.PreEntityImages["Image"];
+                            else
+                                throw new InvalidPluginExecutionException("Delete processing requires a Pre Image for Email Address.");
+                            HandleDelete(context, service, tracingService, preImage);
+                            break;
+                        default:
+                            tracingService.Trace("EmailAddress plugin: Message {0} not handled.", context.MessageName);
+                            break;
+                    }
+                    tracingService.Trace("EmailAddress plugin: No target entity found in InputParameters.");
                 }
             }
             catch (InvalidPluginExecutionException)
@@ -97,114 +114,21 @@ namespace DHS.BOOST.D365.Plugins
         {
             //tracing.Trace("HandleCreate()");
             //todo: need to create subscription for this email address??? which org if so??
-            /*
-            if (curEmail == null)
-            {
-                tracing.Trace("HandleCreate: target email entity is null. Exiting.");
-                return;
-            }
-
-            // 1) Get boost_contactid contact attribute value from the email record
-            EntityReference contactRef = null;
-            contactRef = curEmail.GetAttributeValue<EntityReference>("boost_contactid");
-
-            if (contactRef == null)
-            {
-                tracing.Trace("HandleCreate: 'boost_contactid' not present or not an EntityReference. No subscription created.");
-                return;
-            }
-
-            tracing.Trace("HandleCreate: Found contact reference Id: {0}, LogicalName: {1}", contactRef.Id, contactRef.LogicalName);
-
-            // 2) Retrieve boost_organizationid for this contact
-            Entity contact = null;
-            try
-            {
-                var columns = new ColumnSet(new[] { "boost_organizationid" });
-                contact = service.Retrieve(contactRef.LogicalName, contactRef.Id, columns);
-            }
-            catch (Exception ex)
-            {
-                tracing.Trace("HandleCreate: Error retrieving contact {0}: {1}", contactRef.Id, ex.Message);
-                throw;
-            }
-
-            if (contact == null)
-            {
-                tracing.Trace("HandleCreate: Contact could not be retrieved. Exiting.");
-                return;
-            }
-
-            // Inspect retrieved customer lookup value(s) for logging
-            EntityReference organizationRef = null;
-            if (contact.Contains("boost_organizationid"))
-                organizationRef = contact.GetAttributeValue<EntityReference>("boost_organizationid");
-            
-            tracing.Trace("HandleCreate: Contact retrieved. boost_customerid present: {0}", organizationRef != null);
-
-            // 3) Call creationsubscription method with contact and org values
-            try
-            {
-                // Assuming SubscriptionMethods.CreateSubscription(Entity contact, IOrganizationService service, ITracingService tracing)
-                SubscriptionMethods.CreateSubscriptions("EmailAddress.HandleCreate", contactRef, organizationRef, service, tracing);
-                tracing.Trace("HandleCreate: SubscriptionMethods.CreateSubscription invoked for contact {0}.", contact.Id);
-            }
-            catch (Exception ex)
-            {
-                tracing.Trace("HandleCreate: Error creating subscription for contact {0}: {1}", contact.Id, ex.Message);
-                throw;
-            }
-            */
         }
 
         private void HandleUpdate(IPluginExecutionContext context, IOrganizationService service, ITracingService tracing, Entity postImage, Entity preImage)
         {
             tracing.Trace("HandleUpdate()");
-            if (!context.InputParameters.Contains("Target") || !(context.InputParameters["Target"] is Entity targetEntity))
-            {
-                tracing.Trace("Update handler: No target entity present.");
-                return;
-            }
-
-            if (!string.Equals(targetEntity.LogicalName, LogicalNameToHandle, StringComparison.OrdinalIgnoreCase))
-            {
-                tracing.Trace("Update handler: Entity {0} is not {1}. Skipping.", targetEntity.LogicalName, LogicalNameToHandle);
-                return;
-            }
-
-            tracing.Trace("Update handler: Processing update for entity id: {0}", context.PrimaryEntityId);
-
+            
             //handle status change if there is
             SubscriptionMethods.OnStatusChange(postImage, preImage, service, tracing);
-
-
-            //todo: update subscription if isFlag is changed for email?
         }
 
         private void HandleDelete(IPluginExecutionContext context, IOrganizationService service, ITracingService tracing, Entity preImage)
         {
             tracing.Trace("HandleDelete(): Email Deletion is currently not supported!");
             /*
-            // Delete should be registered in PreOperation and supply a PreImage named "PreDeletionImage"
-            if (!(context.InputParameters.Contains("Target") && context.InputParameters["Target"] is EntityReference targetRef))
-            {
-                tracing.Trace("Delete: Target not an EntityReference - exiting.");
-                return;
-            }
-            if (context.PreEntityImages != null && context.PreEntityImages.Contains("Image"))
-            {
-                preImage = context.PreEntityImages["Image"];
-                tracing.Trace("Delete: PreDeletionImage found.");
-            }
-
-            if (preImage == null)
-            {
-                tracing.Trace("Delete: no pre-values available.");
-                return;
-            }
-
-            //disable all related subscriptions.
-            SubscriptionMethods.DisableSubscription(preImage.Id, service, tracing
+            //todo: disable or delete all related subscriptions??
             */
         }
     }
