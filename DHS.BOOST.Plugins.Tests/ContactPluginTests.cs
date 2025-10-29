@@ -50,9 +50,33 @@ namespace DHS.BOOST.Plugins.Tests
             _contextMock.SetupGet(x => x.MessageName).Returns("Create");
             _contextMock.SetupGet(x => x.InputParameters).Returns(inputParameters);
 
+            // Act
+            plugin.Execute(_serviceProviderMock.Object);
+
+            _tracingServiceMock.Verify(x => x.Trace(It.IsAny<string>()), Times.Never);
+        }
+        [TestMethod]
+        public void Execute_WithContactEntity_ShouldRunOnce()
+        {
+            // Arrange
+            var plugin = new Contact();
+            var target = new Entity("contact")
+            {
+                Id = Guid.NewGuid()
+            };
+            var inputParameters = new ParameterCollection
+            {
+                { "Target", target }
+            };
+
+            _contextMock.SetupGet(x => x.MessageName).Returns("Create");
+            _contextMock.SetupGet(x => x.InputParameters).Returns(inputParameters);
+
+            // Act
+            plugin.Execute(_serviceProviderMock.Object);
+
             // Act & Assert
-            Assert.ThrowsException<InvalidPluginExecutionException>(() =>
-                plugin.Execute(_serviceProviderMock.Object));
+            _tracingServiceMock.Verify(x => x.Trace(It.Is<string>(s => s.Contains("Contact"))), Times.AtLeastOnce);
         }
 
         [TestMethod]
@@ -141,7 +165,7 @@ namespace DHS.BOOST.Plugins.Tests
 
             _contextMock.SetupGet(x => x.PreEntityImages).Returns(new EntityImageCollection
             {
-                { "image", preImage }
+                { "Image", preImage }
             });
 
             // Setup PostImage with new email
@@ -155,7 +179,7 @@ namespace DHS.BOOST.Plugins.Tests
 
             _contextMock.SetupGet(x => x.PostEntityImages).Returns(new EntityImageCollection
             {
-                { "image", postImage }
+                { "Image", postImage }
             });
 
             _contextMock.SetupGet(x => x.MessageName).Returns("Update");
@@ -193,7 +217,7 @@ namespace DHS.BOOST.Plugins.Tests
 
             _contextMock.SetupGet(x => x.PreEntityImages).Returns(new EntityImageCollection
             {
-                { "image", preImage }
+                { "Image", preImage }
             });
 
             // Setup PostImage with new email
@@ -205,7 +229,7 @@ namespace DHS.BOOST.Plugins.Tests
 
             _contextMock.SetupGet(x => x.PostEntityImages).Returns(new EntityImageCollection
             {
-                { "image", postImage }
+                { "Image", postImage }
             });
 
             _contextMock.SetupGet(x => x.MessageName).Returns("Update");
@@ -250,7 +274,7 @@ namespace DHS.BOOST.Plugins.Tests
 
             _contextMock.SetupGet(x => x.PreEntityImages).Returns(new EntityImageCollection
             {
-                { "image", preImage }
+                { "Image", preImage }
             });
 
             // Setup PostImage with new email
@@ -265,7 +289,7 @@ namespace DHS.BOOST.Plugins.Tests
 
             _contextMock.SetupGet(x => x.PostEntityImages).Returns(new EntityImageCollection
             {
-                { "image", postImage }
+                { "Image", postImage }
             });
 
             _contextMock.SetupGet(x => x.MessageName).Returns("Update");
@@ -309,7 +333,7 @@ namespace DHS.BOOST.Plugins.Tests
 
             _contextMock.SetupGet(x => x.PreEntityImages).Returns(new EntityImageCollection
             {
-                { "image", preImage }
+                { "Image", preImage }
             });
 
             // Setup PostImage with new email
@@ -323,7 +347,7 @@ namespace DHS.BOOST.Plugins.Tests
 
             _contextMock.SetupGet(x => x.PostEntityImages).Returns(new EntityImageCollection
             {
-                { "image", postImage }
+                { "Image", postImage }
             });
 
             _contextMock.SetupGet(x => x.MessageName).Returns("Update");

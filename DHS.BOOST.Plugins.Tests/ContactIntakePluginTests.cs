@@ -96,7 +96,7 @@ namespace Dhs.DOCS.Plugins.Tests
         [TestMethod]
         public void Execute_CreatesContact_WhenProcControlFieldIsTrue()
         {
-//arrange
+            //arrange
             var entity = new Entity("boost_contactintake");
             entity["boost_processintake"] = true;
             entity["boost_namefirst"] = "John";
