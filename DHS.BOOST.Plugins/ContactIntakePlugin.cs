@@ -11,12 +11,9 @@ using System.Threading.Tasks;
 namespace DHS.BOOST.Plugins
 {
     /// <summary>
-    /// This plugin is designed to run on the create of a work package and to run async
-    /// It will query the assignment creation options entity to match category and process type
-    /// assignment creation options with a null process type will be matched as well (they are used as a wildcard)
-    /// if there are assignments to create the work package will be updated first to let the assignment permissoins plugin know to not update permissions
-    /// create the assignemnts
-    /// Update the work package to unset the flag to not run assignment permissions which will trigger the work package update and set all the permissions for the new assignments
+    /// This plugin is designed to run on the create/update of a contact intake
+    /// it will create a contact record based on the mapped fields from the intake record
+    /// TODO: create auxilliary records such as email address and affiliation
     /// </summary>
     public class ContactIntakePlugin : IPlugin
     {

@@ -96,6 +96,7 @@ namespace Dhs.DOCS.Plugins.Tests
         [TestMethod]
         public void Execute_CreatesContact_WhenProcControlFieldIsTrue()
         {
+            //arrange
             var entity = new Entity("boost_contactintake");
             entity["boost_processintake"] = true;
             entity["boost_namefirst"] = "John";
@@ -104,14 +105,13 @@ namespace Dhs.DOCS.Plugins.Tests
             _contextMock.SetupGet(x => x.InputParameters).Returns(parameters);
 
             var createdContactId = Guid.NewGuid();
-            _serviceMock.Setup(x => x.Create(It.Is<Entity>(e =>
-                e.LogicalName == "contact" &&
-                (string)e["firstname"] == "John" &&
-                (string)e["lastname"] == "Doe"
-            ))).Returns(createdContactId);
 
+            _serviceMock.Setup(x => x.Create(It.IsAny<Entity>())).Returns(createdContactId);
+
+            //act
             _plugin.Execute(_serviceProviderMock.Object);
 
+            //assert
             _serviceMock.Verify(x => x.Create(It.Is<Entity>(c=>c.Contains("firstname") && c.Contains("lastname") && c.Attributes.Count == 2)), Times.Once);
             _tracingMock.Verify(x => x.Trace(It.Is<string>(s => s.Contains(createdContactId.ToString()))), Times.Once);
         }

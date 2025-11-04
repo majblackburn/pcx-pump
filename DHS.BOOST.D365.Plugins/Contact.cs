@@ -1,135 +1,228 @@
-﻿using Microsoft.Xrm.Sdk;
+﻿using Microsoft.Crm.Sdk.Messages;
+using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Query;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.IdentityModel.Metadata;
+using System.Runtime.Remoting.Contexts;
+using System.Runtime.Remoting.Services;
+using System.ServiceModel;
 
 namespace DHS.BOOST.D365.Plugins
 {
     /// <summary>
+    /// Register on Create and Update of Contact
     /// This plugin is to create new Contact Email Address and Contact Affiliation records when a Contact is created or updated.
     /// </summary>
     public class Contact : IPlugin
     {
-        private IPluginExecutionContext context;
-        private IOrganizationService service;
-        private ITracingService tracer;
+        private const string LogicalNameToHandle = "contact";
+        private const string PreImageName = "Image";
+        private const string PostImageName = "Image";
 
         public void Execute(IServiceProvider serviceProvider)
         {
-            tracer = (ITracingService)serviceProvider.GetService(typeof(ITracingService));
-            context = (IPluginExecutionContext)serviceProvider.GetService(typeof(IPluginExecutionContext));
-            IOrganizationServiceFactory serviceFactory = (IOrganizationServiceFactory)serviceProvider.GetService(typeof(IOrganizationServiceFactory));
-            service = serviceFactory.CreateOrganizationService(context.UserId);
+            if (serviceProvider == null) throw new ArgumentNullException(nameof(serviceProvider));
 
-            // The InputParameters collection contains all the data passed in the message request.
-            if (context.InputParameters.Contains("Target") && context.InputParameters["Target"] is Entity)
+            var tracer = (ITracingService)serviceProvider.GetService(typeof(ITracingService));
+            IPluginExecutionContext context = null;
+            IOrganizationServiceFactory factory = null;
+            IOrganizationService service = null;
+
+            try
             {
-                Entity thisContact = (Entity)context.InputParameters["Target"];
-                Entity thisPreContact = null;
+                context = (IPluginExecutionContext)serviceProvider.GetService(typeof(IPluginExecutionContext));
+                factory = (IOrganizationServiceFactory)serviceProvider.GetService(typeof(IOrganizationServiceFactory));
+                service = factory.CreateOrganizationService(context.UserId);
 
-                // Ensure the target entity is of type "contact"
-                if (!(context.MessageName == "Create" || context.MessageName == "Update")
-                || !context.InputParameters.Contains("Target") || !(context.InputParameters["Target"] is Entity))
-                    return;
+                // Retrieve configured entity images if present
+                Entity preImage = null;
+                Entity postImage = null;
 
-                if (context.MessageName == "Create")
+                if (context.InputParameters.Contains("Target") && context.InputParameters["Target"] is Entity)
                 {
-                    string primaryEmail = thisContact.Contains("emailaddress1") ? thisContact.GetAttributeValue<string>("emailaddress1") : null;
-                    string fullname = thisContact.Contains("fullname") ? thisContact.GetAttributeValue<string>("fullname").ToString() : null;
-                    EntityReference organizationid = thisContact.Contains("boost_organizationid") ? thisContact.GetAttributeValue<EntityReference>("boost_organizationid") : null;
+                    Entity curContact = (Entity)context.InputParameters["Target"];
+                    Entity preContact = null;
 
-                    //create email address
-                    if (!string.IsNullOrEmpty(primaryEmail))//Create new Email Address
+                    // Ensure the target entity is of type "contact"
+                    if (curContact.LogicalName != "contact")
                     {
-                        Entity newEmail = new Entity("boost_emailaddress");
-                        newEmail["boost_contactid"] = new EntityReference("contact", thisContact.Id);
-                        newEmail["boost_emailaddress"] = primaryEmail;
-                        newEmail["boost_name"] = primaryEmail;
-                        Guid nemwEmailGuid = service.Create(newEmail);
-                        tracer.Trace($"Created contact {nemwEmailGuid} for:" + fullname);
+                        return; // ignore
                     }
 
-                    //create contact affliation
-                    if (organizationid != null)//Create new Contact Affiliation
+                    tracer.Trace("Contact plugin started. Message: {0}, Stage: {1}, PrimaryEntityName: {2}", context.MessageName, context.Stage, context.PrimaryEntityName);
+
+                    if (context.PreEntityImages != null && context.PreEntityImages.Contains(PreImageName) && context.PreEntityImages[PreImageName] is Entity pi)
                     {
-                        Entity newContactAffiliation = new Entity("boost_contactaffiliation");
-                        newContactAffiliation["boost_contactid"] = new EntityReference("contact", thisContact.Id);
-                        newContactAffiliation["boost_organizationid"] = new EntityReference(organizationid.LogicalName, organizationid.Id);
-                        string orgName = GetEntityName(organizationid);
-                        newContactAffiliation["boost_name"] =fullname + " - " + orgName;
-                        Guid newContactAffiliationGuid = service.Create(newContactAffiliation);
-                        tracer.Trace($"Created New Contact Affiliation {newContactAffiliationGuid} for Contact: " + fullname);
+                        preImage = pi;
+                        tracer.Trace("PreImage '{0}' found.", PreImageName);
+                    }
+                    if (context.PostEntityImages != null && context.PostEntityImages.Contains(PostImageName) && context.PostEntityImages[PostImageName] is Entity po)
+                    {
+                        postImage = po;
+                        tracer.Trace("PostImage '{0}' found.", PostImageName);
+                    }
+
+                    switch (context.MessageName)
+                    {
+                        case "Create":
+                            tracer.Trace($"Created Contact.");
+                            OnCreation(context, service, tracer, curContact);
+                            break;
+                        case "Update":
+                            if(context.PreEntityImages.Contains("Image"))
+                                preContact = context.PreEntityImages["Image"];
+                        else
+                                throw new InvalidPluginExecutionException("Update processing requires a Pre Image for Contact.");
+                            if (context.PostEntityImages.Contains("Image"))
+                                curContact = context.PostEntityImages["Image"];
+                            else
+                                throw new InvalidPluginExecutionException("Update processing requires a Post Image for Contact.");
+
+                            HandleUpdate(context, service, tracer, curContact, preContact);
+                            break;
+                        default:
+                            tracer.Trace("Contact plugin: Message {0} not handled.", context.MessageName);
+                            break;
                     }
                 }
-                else if (context.MessageName == "Update")
+                else if (context.InputParameters.Contains("Target") && context.InputParameters["Target"] is EntityReference targetRef)
                 {
-                    //Only create new records if email or organization changed
-
-                    if (context.PostEntityImages.Contains("postimage"))
-                        thisContact = context.PostEntityImages["postimage"];
-                    else
-                        throw new InvalidPluginExecutionException("Update processing requires a Post Image for Contact.");
-
-                    if (context.PreEntityImages.Contains("preimage"))
-                        thisPreContact = context.PreEntityImages["preimage"];
-                    else
-                        throw new InvalidPluginExecutionException("Update processing requires a Pre Image for Contact.");
-
-                    string primaryEmail = thisContact.Contains("emailaddress1") ? thisContact.GetAttributeValue<string>("emailaddress1") : null;
-                    string fullname = thisContact.Contains("fullname") ? thisContact.GetAttributeValue<string>("fullname").ToString() : null;
-                    EntityReference organizationid = thisContact.Contains("boost_organizationid") ? thisContact.GetAttributeValue<EntityReference>("boost_organizationid") : null;
-
-                    string pre_primaryEmail = thisPreContact.Contains("emailaddress1") ? thisPreContact.GetAttributeValue<string>("emailaddress1") : null;
-                    EntityReference pre_organizationid = thisPreContact.Contains("boost_organizationid") ? thisPreContact.GetAttributeValue<EntityReference>("boost_organizationid") : null;
-
-                    //create email address
-                    if (!string.IsNullOrEmpty(primaryEmail) && (pre_primaryEmail!= primaryEmail))//Create new Email Address
+                    switch (context.MessageName)
                     {
-                        Entity newEmail = new Entity("boost_emailaddress");
-                        newEmail["boost_contactid"] = new EntityReference("contact", thisContact.Id);
-                        newEmail["boost_emailaddress"] = primaryEmail;
-                        newEmail["boost_name"] = primaryEmail;
-                        Guid nemwEmailGuid = service.Create(newEmail);
-                        tracer.Trace($"Created contact {nemwEmailGuid} for:" + fullname);
-                    }
-                    else
-                    {
-                        tracer.Trace("Email is not changed or is blank");
-                    }
-
-                    //create contact affliation
-                    if (organizationid != null && !organizationid.Equals(pre_organizationid))//Create new Contact Affiliation
-                    {
-                        Entity newContactAffiliation = new Entity("boost_contactaffiliation");
-                        newContactAffiliation["boost_contactid"] = new EntityReference("contact", thisContact.Id);
-                        newContactAffiliation["boost_organizationid"] = new EntityReference(organizationid.LogicalName, organizationid.Id);
-                        string orgName = GetEntityName(organizationid);
-                        newContactAffiliation["boost_name"] = fullname + " - " + orgName;
-                        tracer.Trace("boost_name="+fullname + " - " + orgName);
-                        Guid newContactAffiliationGuid = service.Create(newContactAffiliation);
-                        tracer.Trace($"Created New Contact Affiliation {newContactAffiliationGuid} for Contact: " + fullname);
-                    }
-                    else
-                    {
-                        tracer.Trace("Organization is not changed or is blank");
+                        case "Delete":
+                            if (context.PreEntityImages.Contains("Image"))
+                                preImage = context.PreEntityImages["Image"];
+                            else
+                                throw new InvalidPluginExecutionException("Delete processing requires a Pre Image for Contact.");
+                            HandleDelete(context, service, tracer, preImage);
+                            break;
+                        default:
+                            tracer.Trace("Contact plugin: Message {0} not handled.", context.MessageName);
+                            break;
                     }
                 }
-                return;
+            }
+            catch (InvalidPluginExecutionException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                tracer?.Trace("Contact plugin error: {0}", ex.ToString());
+                throw new InvalidPluginExecutionException($"An error occurred in Contact plugin: {ex.Message}", ex);
             }
         }
-        private String GetEntityName(EntityReference record)
+        // Given an EntityReference, retrieve the record and return the "name" field
+        private String GetEntityReferenceName(IPluginExecutionContext context, IOrganizationService service, ITracingService tracer, EntityReference record)
         {
-            //retrieve Name for trace log
+            //retrieve Name field value
             ColumnSet columnsToRetrieve = new ColumnSet("name");
             Entity orgRecord = service.Retrieve(record.LogicalName, record.Id, columnsToRetrieve);
             string name = null;
 
             if (orgRecord != null)
             {
-                name = orgRecord.Contains("name") ? orgRecord.GetAttributeValue<string>("name") : null;
+                name = AttributeHelperClass.SafeGetAttribute<string>(orgRecord, "name");
             }
             tracer.Trace("Get record Name: " + name);
             return name;
+        }
+
+        
+        private void OnCreation(IPluginExecutionContext context, IOrganizationService service, ITracingService tracer, Entity thisContact)
+        {
+            tracer.Trace("OnCreation()");
+            string primaryEmail = AttributeHelperClass.SafeGetAttribute<string>(thisContact, "emailaddress1");
+            string fullname = AttributeHelperClass.SafeGetAttribute<string>(thisContact, "fullname");
+            EntityReference organizationid = AttributeHelperClass.SafeGetAttribute<EntityReference>(thisContact, "boost_organizationid");
+
+            //create email address
+            if (!string.IsNullOrEmpty(primaryEmail))
+            {
+                Entity newEmail = new Entity("boost_emailaddress");
+                newEmail["boost_contactid"] = new EntityReference("contact", thisContact.Id);
+                newEmail["boost_emailaddress"] = primaryEmail;
+                Guid nemwEmailGuid = service.Create(newEmail);
+                tracer.Trace($"Created contact {nemwEmailGuid} for: {fullname}");
+            }
+
+            //Question: still auto create Subscription for the new contact with org? how about the start date?
+            //create contact affiliation
+            //todo: handle start/end date nulls in SubscriptionMethods
+            if (organizationid != null)
+            {
+                Entity newContactAffiliation = new Entity("boost_contactaffiliation");
+                newContactAffiliation["boost_contactid"] = new EntityReference("contact", thisContact.Id);
+                newContactAffiliation["boost_organizationid"] = new EntityReference(organizationid.LogicalName, organizationid.Id);
+                string orgName = GetEntityReferenceName(context, service, tracer, organizationid);
+                Guid newContactAffiliationGuid = service.Create(newContactAffiliation);
+                tracer.Trace($"Created New Contact Affiliation {newContactAffiliationGuid} for Contact: {fullname}");
+            }
+        }
+        private void HandleUpdate(IPluginExecutionContext context, IOrganizationService service, ITracingService tracer, Entity preContact, Entity curContact)
+        {
+            tracer.Trace("HandleUpdate()");
+
+            OnOrgChange(context, service, tracer, preContact, curContact);
+            OnEmailChange(context, service, tracer, preContact, curContact);
+            SubscriptionMethods.OnStatusChange(curContact, preContact, service, tracer);
+        }
+
+        private void HandleDelete(IPluginExecutionContext context, IOrganizationService service, ITracingService tracing, Entity preImage)
+        {
+            tracing.Trace("HandleDelete(): Email Deletion is currently not supported!");
+            /*
+            //todo: disable or delete all related subscriptions??
+            */
+        }
+        //todo: split into 2 functions: 1. check if changed. 2. create record
+        private void OnOrgChange(IPluginExecutionContext context, IOrganizationService service, ITracingService tracer, Entity preContact, Entity curContact) 
+        {
+            tracer.Trace("OnOrgChange()");
+            EntityReference organizationid = AttributeHelperClass.SafeGetAttribute<EntityReference>(curContact, "boost_organizationid");
+            EntityReference pre_organizationid = AttributeHelperClass.SafeGetAttribute<EntityReference>(preContact, "boost_organizationid");
+
+            //create contact affiliation if organization is changed
+            if (organizationid != null && !organizationid.Equals(pre_organizationid))
+            {
+                Entity newContactAffiliation = new Entity("boost_contactaffiliation");
+                newContactAffiliation["boost_contactid"] = new EntityReference("contact", curContact.Id);
+                newContactAffiliation["boost_organizationid"] = new EntityReference(organizationid.LogicalName, organizationid.Id);
+                string orgName = GetEntityReferenceName(context, service, tracer, organizationid);
+                string fullname = AttributeHelperClass.SafeGetAttribute<string>(curContact, "fullname");
+
+                newContactAffiliation["boost_name"] = fullname + " - " + orgName;
+                tracer.Trace("boost_name=" + fullname + " - " + orgName);
+
+                Guid newContactAffiliationGuid = service.Create(newContactAffiliation);
+                
+                tracer.Trace($"Created New Contact Affiliation for Contact: " + fullname);
+            }
+            else
+            {
+                tracer.Trace("Organization is not changed or is blank");
+            }
+        }
+        private void OnEmailChange(IPluginExecutionContext context, IOrganizationService service, ITracingService tracer, Entity preContact, Entity curContact) 
+        {
+            tracer.Trace("OnEmailChange()");
+            string primaryEmail = AttributeHelperClass.SafeGetAttribute<string>(curContact, "emailaddress1");
+            string pre_primaryEmail = AttributeHelperClass.SafeGetAttribute<string>(preContact, "emailaddress1");
+         
+            //create email address if email is changed
+            if (!string.IsNullOrEmpty(primaryEmail) && (pre_primaryEmail != primaryEmail))
+            {
+                Entity newEmail = new Entity("boost_emailaddress");
+                newEmail["boost_contactid"] = new EntityReference("contact", curContact.Id);
+                newEmail["boost_emailaddress"] = primaryEmail;
+                Guid nemwEmailGuid = service.Create(newEmail);
+                string fullname = AttributeHelperClass.SafeGetAttribute<string>(curContact, "fullname");
+                tracer.Trace($"Created new email address for Contact: {fullname}");
+                //todo: question: if email is changed, need deActivate previous email address record?and its subscription?
+                //create new Subscriptions for new email address??
+            }
         }
     }
 }
