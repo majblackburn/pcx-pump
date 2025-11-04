@@ -80,7 +80,7 @@ namespace DHS.BOOST.D365.Plugins
                             else
                                 throw new InvalidPluginExecutionException("Update processing requires a Post Image for Contact.");
 
-                            HandleUpdate(context, service, tracer, curContact, preContact);
+                            HandleUpdate(context, service, tracer, preContact, curContact);
                             break;
                         default:
                             tracer.Trace("Contact plugin: Message {0} not handled.", context.MessageName);
