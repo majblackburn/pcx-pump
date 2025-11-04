@@ -97,6 +97,7 @@
   <ItemGroup>
     <Compile Include="Contact.cs" />
     <Compile Include="ContactAffiliation.cs" />
+    <Compile Include="ContactIntakePlugin.cs" />
     <Compile Include="EmailAddress.cs" />
     <Compile Include="Helpers.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />

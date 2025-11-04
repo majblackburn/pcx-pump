@@ -4,7 +4,7 @@
   <PropertyGroup>
     <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
     <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
-    <ProjectGuid>{21F8D8FA-D224-49B4-BC56-E80854927993}</ProjectGuid>
+    <ProjectGuid>{65C7246B-DC5B-4E3D-8458-9FD3DB5DBC51}</ProjectGuid>
     <OutputType>Library</OutputType>
     <AppDesignerFolder>Properties</AppDesignerFolder>
     <RootNamespace>Dhs.BOOST.Plugins</RootNamespace>
@@ -96,6 +96,8 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="ContactIntakePlugin.cs" />
+    <Compile Include="EntityExtensions.cs" />
+    <Compile Include="EntityQueryHelper.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>
