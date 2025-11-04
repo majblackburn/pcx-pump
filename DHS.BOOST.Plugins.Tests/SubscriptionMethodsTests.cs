@@ -60,7 +60,7 @@ namespace DHS.BOOST.Plugins.Tests
             // Act
             try
             {
-                SubscriptionMethods.DisableSubscription(subscriptionId, _mockOrgService.Object, _mockTracingService.Object);
+                SubscriptionMethods.DisableSubscriptionId(subscriptionId, _mockOrgService.Object, _mockTracingService.Object);
             }
             catch (Exception ex)
             {

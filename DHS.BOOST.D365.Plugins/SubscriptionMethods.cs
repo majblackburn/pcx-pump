@@ -42,8 +42,8 @@ namespace DHS.BOOST.D365.Plugins
         private const string EmailAddressField = "boost_emailaddress";
 
         /// Creates subscription records for all default products for the organization
-        public static void CreateSubscriptions(string traceName, EntityReference contactOrAddressRef, 
-            EntityReference orgRef,DateTime startDate, DateTime endDate, IOrganizationService orgService, ITracingService tracing)
+        public static void CreateSubscriptions(string traceName, EntityReference contactOrAddressRef,
+            EntityReference orgRef, DateTime startDate, DateTime endDate, IOrganizationService orgService, ITracingService tracing)
         {
             tracing.Trace("CreateSubscriptions()");
 
@@ -106,7 +106,7 @@ namespace DHS.BOOST.D365.Plugins
             if (contactOrAddressRef.LogicalName == "contact")
             {
                 tracing.Trace($"Input is contact: {contactOrAddressRef.Id}. Retrieving active email addresses (boost_emailaddress) for this contact.");
-                emailList=GetContactEmailAddressList(contactOrAddressRef, orgService, tracing);
+                emailList = GetContactEmailAddressList(contactOrAddressRef, orgService, tracing);
                 contactRef = contactOrAddressRef; // use as customer/contact for new subs
             }
             else if (contactOrAddressRef.LogicalName == "boost_emailaddress")
@@ -170,7 +170,7 @@ namespace DHS.BOOST.D365.Plugins
                     {
                         foreach (var email in emailList)
                         {
-                            if (startDate == null||startDate==DateTime.MinValue)
+                            if (startDate == null || startDate == DateTime.MinValue)
                             {
                                 tracing.Trace("Start date is null, defaulting to UtcNow");
                             }
@@ -264,7 +264,7 @@ namespace DHS.BOOST.D365.Plugins
             var subs = orgService.RetrieveMultiple(qe).Entities;
             foreach (var sub in subs)
             {
-                DisableSubscription(sub.Id, orgService,tracing);
+                DisableSubscriptionId(sub.Id, orgService, tracing);
             }
         }
 
@@ -272,7 +272,7 @@ namespace DHS.BOOST.D365.Plugins
         /// <summary>
         /// Deactivates a subscription by setting actual end date and transitioning state/status to inactive.
         /// </summary>
-        public static void DisableSubscription(Guid subscriptionId, IOrganizationService orgService, ITracingService tracing)
+        public static void DisableSubscriptionId(Guid subscriptionId, IOrganizationService orgService, ITracingService tracing)
         {
             tracing.Trace("SubscriptionMethods::DisableSubscription()");
             if (subscriptionId == Guid.Empty) throw new ArgumentNullException(nameof(subscriptionId));
@@ -302,6 +302,42 @@ namespace DHS.BOOST.D365.Plugins
             }
 
             tracing.Trace("Disabled Subscription for {SubscriptionEntityName}");
+        }
+
+
+        /// <summary>
+        /// Deactivates a subscription by setting actual end date and transitioning state/status to inactive.
+        /// </summary>
+        public static void ActiveSubscriptionId(Guid subscriptionId, IOrganizationService orgService, ITracingService tracing)
+        {
+            tracing.Trace("SubscriptionMethods::ActiveSubscriptionId()");
+            if (subscriptionId == Guid.Empty) throw new ArgumentNullException(nameof(subscriptionId));
+            if (orgService == null) throw new ArgumentNullException(nameof(orgService));
+
+            var toUpdate = new Entity(SubscriptionEntityName) { Id = subscriptionId };
+            try
+            {
+                EntityHelperClass.UpdateEntityAttributeValue(orgService, tracing, toUpdate, SubscriptionActualEndField, null);
+            }
+            catch (Exception ex)
+            {
+                tracing.Trace($"Missing Data."); //for unit test code
+            }
+
+            tracing.Trace($"Updated {SubscriptionActualEndField}");
+
+            //1:Inactive
+            //2:status reason
+            try
+            {
+                EntityHelperClass.DisableRecord(orgService, tracing, SubscriptionEntityName, subscriptionId, 0, 1);
+            }
+            catch (Exception ex)
+            {
+                tracing.Trace($"Missing Data."); //for unit test code
+            }
+
+            tracing.Trace("Activated Subscription for {SubscriptionEntityName}");
         }
 
         /// <summary>
@@ -433,8 +469,8 @@ namespace DHS.BOOST.D365.Plugins
                     case "boost_emailaddress":
                         DisableContactAddress(new EntityReference(curEntity.LogicalName, curEntity.Id), service, tracing);
                         break;
-                    case "boost_contactaffiliation": 
-                        EntityReference contactRef= AttributeHelperClass.SafeGetAttribute<EntityReference>(curEntity, "boost_contactid");
+                    case "boost_contactaffiliation":
+                        EntityReference contactRef = AttributeHelperClass.SafeGetAttribute<EntityReference>(curEntity, "boost_contactid");
                         EntityReference orgRef = AttributeHelperClass.SafeGetAttribute<EntityReference>(curEntity, "boost_organizationid");
                         SubscriptionMethods.DisableAffiliation(contactRef, orgRef, service, tracing);
                         break;
@@ -465,7 +501,7 @@ namespace DHS.BOOST.D365.Plugins
 
             tracing.Trace($"{curEntity.LogicalName}: was changed.");
         }
-        
+
 
         // Pseudocode :
         // 1. Validate input parameters: contactRef, orgRef, orgService. Use tracing fallback if tracing is null.
@@ -526,7 +562,7 @@ namespace DHS.BOOST.D365.Plugins
 
             //4. get list of email address for this ContactRef
             List<Entity> emailList = GetContactEmailAddressList(contactRef, orgService, tracing);
-            
+
 
             // 5. Build distinct list of email ids
             var contactEmailIds = emailList
@@ -575,7 +611,7 @@ namespace DHS.BOOST.D365.Plugins
                     {
                         try
                         {
-                            DisableSubscription(sub.Id, orgService, tracing);
+                            DisableSubscriptionId(sub.Id, orgService, tracing);
                             totalFound++;
                         }
                         catch (Exception ex)
