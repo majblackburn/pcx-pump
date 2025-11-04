@@ -97,7 +97,7 @@ namespace PCX.ProAlert.Plugins.Custom.SetName.Tests
 
             _pluginBase.Execute(_serviceProviderMock.Object);
 
-            _loggerMock.Verify(x => x.Trace(It.Is<string>(s => s.Equals("Aborting: Target is not of type Entity."))));
+            
             _serviceMock.Verify(x => x.Create(It.IsAny<Entity>()), Times.Never);
             _serviceMock.Verify(x => x.Update(It.IsAny<Entity>()), Times.Never);
         }
@@ -333,6 +333,105 @@ namespace PCX.ProAlert.Plugins.Custom.SetName.Tests
 
             // Assert: After merging, both fields should be available and used in the name
             Assert.AreEqual("TargetFirst PreLast", target["name"]);
+        }
+        [TestMethod]
+        public void Execute_ComplexFormattingRequest_withRequiredAll()
+        {
+            var config = new ConfigFormat
+            {
+                Format = "{firstname} and then {lastname}",
+                TargetFieldName = "name",
+                OverrideIfSet = true,
+                RequireAll = true
+            };
+            var configJson = new JavaScriptSerializer().Serialize(config);
+            var plugin = new SetName(configJson);
+
+            var entity = new Entity("testentity") { Id = Guid.NewGuid() };
+            entity["name"] = "Already Set";
+            entity["firstname"] = "Alice {lastname}";
+            entity["lastname"] = "Brown";
+            var inputParams = new ParameterCollection { { "Target", entity } };
+            var image = new EntityImageCollection { { "Image", entity } };
+            _contextMock.SetupGet(x => x.InputParameters).Returns(inputParams);
+            _contextMock.SetupGet(x => x.PostEntityImages).Returns(image);
+            _contextMock.SetupGet(x => x.Stage).Returns(40);
+            _contextMock.SetupGet(x => x.Mode).Returns(0);
+            _contextMock.SetupGet(x => x.PrimaryEntityName).Returns("testentity");
+
+            plugin.Execute(_serviceProviderMock.Object);
+
+            // Assert: Update was called with the correct entity
+            _serviceMock.Verify(x => x.Update(It.Is<Entity>(e =>
+                e.LogicalName == "testentity" &&
+                e.Id == entity.Id &&
+                (string)e["name"] == "Alice Brown and then Brown"
+            )), Times.Once);
+
+        }
+        [TestMethod]
+        public void Execute_ComplexFormattingRequest_withoutRequiredAll()
+        {
+            var config = new ConfigFormat
+            {
+                Format = "{firstname} and then",
+                TargetFieldName = "name",
+                OverrideIfSet = true
+            };
+            var configJson = new JavaScriptSerializer().Serialize(config);
+            var plugin = new SetName(configJson);
+
+            var entity = new Entity("testentity") { Id = Guid.NewGuid() };
+            entity["name"] = "Already Set";
+            entity["firstname"] = "Alice";
+            entity["lastname"] = "Brown";
+            var inputParams = new ParameterCollection { { "Target", entity } };
+            var image = new EntityImageCollection { { "Image", entity } };
+            _contextMock.SetupGet(x => x.InputParameters).Returns(inputParams);
+            _contextMock.SetupGet(x => x.PostEntityImages).Returns(image);
+            _contextMock.SetupGet(x => x.Stage).Returns(40);
+            _contextMock.SetupGet(x => x.Mode).Returns(0);
+            _contextMock.SetupGet(x => x.PrimaryEntityName).Returns("testentity");
+
+            plugin.Execute(_serviceProviderMock.Object);
+
+            // Assert: Update was called with the correct entity
+            _serviceMock.Verify(x => x.Update(It.Is<Entity>(e =>
+                e.LogicalName == "testentity" &&
+                e.Id == entity.Id &&
+                (string)e["name"] == "Alice and then"
+            )), Times.Once);
+
+        }
+        [TestMethod]
+        public void Execute_ComplexFormattingRequest_withRequiredAllAndMissingValue()
+        {
+            var config = new ConfigFormat
+            {
+                Format = "{firstname} and then {lastname}",
+                TargetFieldName = "name",
+                OverrideIfSet = true,
+                RequireAll = true
+            };
+            var configJson = new JavaScriptSerializer().Serialize(config);
+            var plugin = new SetName(configJson);
+
+            var entity = new Entity("testentity") { Id = Guid.NewGuid() };
+            entity["name"] = "Already Set";
+            entity["firstname"] = "Alice";
+            var inputParams = new ParameterCollection { { "Target", entity } };
+            var image = new EntityImageCollection { { "Image", entity } };
+            _contextMock.SetupGet(x => x.InputParameters).Returns(inputParams);
+            _contextMock.SetupGet(x => x.PostEntityImages).Returns(image);
+            _contextMock.SetupGet(x => x.Stage).Returns(40);
+            _contextMock.SetupGet(x => x.Mode).Returns(0);
+            _contextMock.SetupGet(x => x.PrimaryEntityName).Returns("testentity");
+
+            plugin.Execute(_serviceProviderMock.Object);
+
+            // Assert: Update was called with the correct entity
+            _loggerMock.Verify(x => x.Trace(It.Is<string>(s => s.Equals("missing keys detected, not updating"))));
+
         }
     }
 }

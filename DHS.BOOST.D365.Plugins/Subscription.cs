@@ -136,7 +136,7 @@ namespace DHS.BOOST.D365.Plugins
                 SubscriptionIsEnabled(context, service, tracing);
             }
 
-            if (IsCustomStatusChangedToActive(context, service, tracing, preImage))
+            if (IsCustomStatusChangedToActive(context, service, tracing, postImage))
             {
                 SubscriptionMethods.ActiveSubscriptionId(postImage.Id, service, tracing);
                 tracing.Trace("Custom status changed to Active.");
@@ -159,6 +159,7 @@ namespace DHS.BOOST.D365.Plugins
         }
         private void SubscriptionIsEnabled(IPluginExecutionContext context, IOrganizationService service, ITracingService tracing)
         {
+            //todo: reject this action on UI, so no need to handle here
             tracing.Trace("EnableSubscription()");
             Entity curSubscription = (Entity)context.InputParameters["Target"];
             curSubscription["boost_actualenddate"] = null;
@@ -186,10 +187,10 @@ namespace DHS.BOOST.D365.Plugins
         {
             tracing.Trace("HandleDelete(): Subscription Deletion is currently not supported!");
         }
-        private bool IsCustomStatusChangedToActive(IPluginExecutionContext context, IOrganizationService service, ITracingService tracing, Entity preImage)
+        private bool IsCustomStatusChangedToActive(IPluginExecutionContext context, IOrganizationService service, ITracingService tracing, Entity postImage)
         {
-            if (preImage == null) throw new ArgumentNullException(nameof(preImage));
-            bool post_state = AttributeHelperClass.SafeGetAttribute<bool>(preImage, "boost_customstatus");
+            if (postImage == null) throw new ArgumentNullException(nameof(postImage));
+            bool post_state = AttributeHelperClass.SafeGetAttribute<bool>(postImage, "boost_customstatus");
 
             if (post_state)
             {
