@@ -87,7 +87,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 			TracingService.Trace($"Target Entity: {targetRef.LogicalName} ({targetRef.Id})");
 
 			// Retrieve subscriber and product info
-			RetrieveSubsciberAndProductInfo(targetRef);
+			RetrieveSubscriberAndProductInfo(targetRef);
 		}
 
 		/// <summary>
@@ -95,7 +95,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 		/// </summary>
 		/// <param name="targetRef"></param>
 		/// <exception cref="InvalidPluginExecutionException"></exception>
-		private void RetrieveSubsciberAndProductInfo(EntityReference targetRef)
+		private void RetrieveSubscriberAndProductInfo(EntityReference targetRef)
 		{
 			var query = new QueryExpression(targetRef.LogicalName)
 			{
