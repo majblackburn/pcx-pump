@@ -67,9 +67,9 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 			// Only create SubscriptionService if it hasn't been injected
 			if (SubscriptionService == null)
 			{
-				string config = _subscriptionConfigJson ??
-								EnvironmentHelper.GetVariableValue(Service, "boost_SUBSCRIPTION_CONFIG") ??
-								throw new InvalidPluginExecutionException("Environment variable 'boost_SUBSCRIPTION_CONFIG' is required.");
+				string config = _subscriptionConfigJson
+					?? EnvironmentHelper.GetVariableValue(Service, "boost_SUBSCRIPTION_CONFIG")
+					?? throw new InvalidPluginExecutionException("Environment variable 'boost_SUBSCRIPTION_CONFIG' is required.");
 				SubscriptionFactory factory = new SubscriptionFactory(Service);
 				SubscriptionService = factory.Create(config)
 					?? throw new InvalidPluginExecutionException("Failed to initialize ISubscription provider.");
@@ -83,13 +83,23 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 
 			var targetRef = Context.InputParameters["Target"] as EntityReference
 				?? throw new InvalidPluginExecutionException("Target must be of type EntityReference.");
-			
+
 			TracingService.Trace($"Target Entity: {targetRef.LogicalName} ({targetRef.Id})");
 
-			// Retrieve the subscription record and related product and customer
+			// Retrieve subscriber and product info
+			RetrieveSubsciberAndProductInfo(targetRef);
+		}
+
+		/// <summary>
+		/// Retrieves the subscriber's email address and product/topic name associated with the given subscription record.
+		/// </summary>
+		/// <param name="targetRef"></param>
+		/// <exception cref="InvalidPluginExecutionException"></exception>
+		private void RetrieveSubsciberAndProductInfo(EntityReference targetRef)
+		{
 			var query = new QueryExpression(targetRef.LogicalName)
 			{
-				ColumnSet = new ColumnSet("boost_customerid", "boost_productid"),
+				ColumnSet = new ColumnSet("boost_emailaddressid", "boost_productid"),
 				Criteria =
 				{
 					Conditions =
@@ -99,109 +109,39 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 				}
 			};
 
-			// Expand related boost_product (left outer join)
-			var productLink = query.AddLink("boost_product", "boost_productid", "boost_productid", JoinOperator.LeftOuter);
-			productLink.Columns = new ColumnSet("boost_name");
-			productLink.EntityAlias = "product";
-
 			// Expand related boost_emailaddress (left outer join)
 			var emailLink = query.AddLink("boost_emailaddress", "boost_emailaddressid", "boost_emailaddressid", JoinOperator.LeftOuter);
 			emailLink.Columns = new ColumnSet("boost_name", "boost_emailaddress");
 			emailLink.EntityAlias = "email";
 
-			TracingService.Trace($"Executing subscription query: {query}");
+			// Expand related boost_product (left outer join)
+			var productLink = query.AddLink("boost_product", "boost_productid", "boost_productid", JoinOperator.LeftOuter);
+			productLink.Columns = new ColumnSet("boost_name");
+			productLink.EntityAlias = "product";
+
+			TracingService.Trace($"Executing subscription query.");
+
 			var subscription = Service.RetrieveMultiple(query).Entities.FirstOrDefault()
 				?? throw new InvalidPluginExecutionException("Unable to retrieve subscription record.");
 
-			// Extract product/topic
-			var productRef = subscription.GetAttributeValue<EntityReference>("boost_productid");
-			TopicId = subscription.GetAttributeValue<AliasedValue>("product.boost_name")?.Value as string;
-			TracingService.Trace($"ProductRef: {productRef?.Id}, Product Name/Topic ID: {TopicId}");
-
-			// Determine customer type (Account or Contact)
-			var customerRef = subscription.GetAttributeValue<EntityReference>("boost_customerid") 
-				?? throw new InvalidPluginExecutionException("Subscription must have a customer.");
-			TracingService.Trace($"Customer: {customerRef.LogicalName} ({customerRef.Id})");
-
-			string email = null;
-			string fullname;
-
-			if (customerRef.LogicalName == "contact")
-			{
-				// Directly retrieve contact email
-				var contact = Service.Retrieve("contact", customerRef.Id, new ColumnSet("emailaddress1", "fullname"));
-				email = contact.GetAttributeValue<string>("emailaddress1");
-				fullname = contact.GetAttributeValue<string>("fullname");
-				TracingService.Trace($"Contact email: {email}, name: {fullname}");
-			}
-			else if (customerRef.LogicalName == "account")
-			{
-				// If boost_emailaddressid is linked, prefer that
-				var emailRef = subscription.GetAttributeValue<EntityReference>("boost_emailaddressid");
-				if (emailRef != null)
-				{
-					email = subscription.GetAttributeValue<AliasedValue>("email.boost_emailaddress")?.Value as string;
-					fullname = "(no name)";
-					TracingService.Trace($"Email reference found: {emailRef.Id}, Email: {email}, Name: {fullname}");
-				}
-
-				// If no explicit email, try the first affiliation
-				if (string.IsNullOrWhiteSpace(email))
-				{
-					TracingService.Trace("No email reference found — checking contact affiliations...");
-
-					var affiliationQuery = new QueryExpression("boost_contactaffiliation")
-					{
-						ColumnSet = new ColumnSet("boost_contactid"),
-						Criteria = new FilterExpression
-						{
-							Conditions =
-							{
-								new ConditionExpression("boost_organizationid", ConditionOperator.Equal, customerRef.Id)
-							}
-						},
-						Orders =
-						{
-							// Optional: prioritize most recent or active affiliations
-							new OrderExpression("createdon", OrderType.Descending)
-						},
-						TopCount = 1
-					};
-
-					var affiliation = Service.RetrieveMultiple(affiliationQuery).Entities.FirstOrDefault();
-					if (affiliation == null)
-					{
-						TracingService.Trace("No contact affiliations found.");
-					}
-					else
-					{
-						var contactRef = affiliation.GetAttributeValue<EntityReference>("boost_contactid");
-						if (contactRef != null)
-						{
-							var contact = Service.Retrieve("contact", contactRef.Id, new ColumnSet("emailaddress1", "fullname"));
-							email = contact.GetAttributeValue<string>("emailaddress1");
-							fullname = contact.GetAttributeValue<string>("fullname");
-							TracingService.Trace($"Affiliation found -> Contact: {fullname ?? "(no name)"}, Email: {email ?? "(no email)"}");
-						}
-						else
-						{
-							TracingService.Trace("Affiliation found but missing boost_contactid.");
-						}
-					}
-				}
-			}
-		
-			SubscriberId = email;
+			// Extract subscriber's email address
+			var subscriberEmailRef = subscription.GetAttributeValue<EntityReference>("boost_emailaddressid");
+			SubscriberId = subscription.GetAttributeValue<AliasedValue>("email.boost_emailaddress")?.Value as string;
 
 			if (string.IsNullOrWhiteSpace(SubscriberId))
-				throw new InvalidPluginExecutionException("No email found for the customer (contact or account).");
+				throw new InvalidPluginExecutionException($"No email address found for the subscriber.");
 
+			TracingService.Trace($"SubscriberId: {subscriberEmailRef?.Id}, Email Address: {SubscriberId}");
+
+			// Extract product name
+			var productRef = subscription.GetAttributeValue<EntityReference>("boost_productid");
+			TopicId = subscription.GetAttributeValue<AliasedValue>("product.boost_name")?.Value as string;
+			
 			if (string.IsNullOrWhiteSpace(TopicId))
-				throw new InvalidPluginExecutionException("Product Name/Topic ID (boost_product.boost_name) is required.");
+				throw new InvalidPluginExecutionException($"No product name found.");
 
-			TracingService.Trace($"Resolved Subscriber ID: {SubscriberId}, Topic ID: {TopicId}");
+			TracingService.Trace($"ProductId: {productRef?.Id}, Product Name: {TopicId}");
 		}
-
 
 #if DEBUG
 		/// <summary>
@@ -212,5 +152,6 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 			SubscriptionService = subscription;
 		}
 #endif
+
 	}
 }

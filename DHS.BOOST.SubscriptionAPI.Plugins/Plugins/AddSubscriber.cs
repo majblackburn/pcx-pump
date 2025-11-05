@@ -32,7 +32,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 			{
 				base.Execute(serviceProvider);
 
-				TracingService.Trace("AddSubscriber: Initializing operation for SubscriberId={0}, TopicId={1}", SubscriberId, TopicId);
+				TracingService.Trace("AddSubscriber: SubscriberId={0}, TopicId={1}", SubscriberId, TopicId);
 
 				success = SubscriptionService.AddSubscriber(SubscriberId, TopicId);
 
