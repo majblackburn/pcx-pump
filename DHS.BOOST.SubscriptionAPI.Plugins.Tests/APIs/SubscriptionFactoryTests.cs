@@ -1,171 +1,133 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Microsoft.Xrm.Sdk;
-using Microsoft.Xrm.Sdk.Query;
 using Moq;
 using System;
-using System.Collections.Generic;
 
 namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 {
 	[TestClass]
 	public class SubscriptionFactoryTests
 	{
-		private const string ProviderVar = "boost_SUBSCRIPTION_PROVIDER";
-		private const string ApiUrlVar = "boost_GRANICUS_API_URL";
-		private const string ApiKeyVar = "boost_GRANICUS_API_Key";
-
-		protected Mock<IOrganizationService> OrgService;
-		protected List<Entity> SeededEntities;
+		private Mock<IOrganizationService> _orgService;
 
 		[TestInitialize]
-		public void TestInitialize()
+		public void Setup()
 		{
-			OrgService = new Mock<IOrganizationService>();
-			SeededEntities = new List<Entity>();
+			_orgService = new Mock<IOrganizationService>();
 		}
 
 		[TestMethod]
-		public void Create_ShouldReturnMock_WhenConfigIsNullOrEmpty()
+		[ExpectedException(typeof(ArgumentException))]
+		public void Create_ShouldThrow_WhenConfigIsNull()
 		{
-			// Arrange — Set temporary test environment values
-			ClearSeededEnvironmentVariables();
-			SeedEnvironmentVariable(ProviderVar, "mock");
-			SeedEnvironmentVariable(ApiUrlVar, "");
-			SeedEnvironmentVariable(ApiKeyVar, "");
+			// Arrange
+			var factory = new SubscriptionFactory(_orgService.Object);
 
 			// Act
-			var factory = new SubscriptionFactory(OrgService.Object);
-			var svc1 = factory.Create(null);
-			var svc2 = factory.Create(string.Empty);
+			factory.Create(null);
+		}
+
+		[TestMethod]
+		[ExpectedException(typeof(ArgumentException))]
+		public void Create_ShouldThrow_WhenConfigIsEmpty()
+		{
+			// Arrange
+			var factory = new SubscriptionFactory(_orgService.Object);
+
+			// Act
+			factory.Create(string.Empty);
+		}
+
+		[TestMethod]
+		public void Create_ShouldReturnGranicusSubscription_WhenValidConfigProvided()
+		{
+			// Arrange
+			string config = @"{
+				""providerType"": ""Granicus"",
+				""apiUrl"": ""https://api.example.com"",
+				""apiKey"": ""secret-key""
+			}";
+
+			var factory = new SubscriptionFactory(_orgService.Object);
+
+			// Act
+			var service = factory.Create(config);
 
 			// Assert
-			Assert.IsNotNull(svc1, "Service should not be null when config is null.");
-			Assert.IsNotNull(svc2, "Service should not be null when config is empty.");
-
-			Assert.IsInstanceOfType(svc1, typeof(MockSubscription), "Expected MockSubscription for null config.");
-			Assert.IsInstanceOfType(svc2, typeof(MockSubscription), "Expected MockSubscription for empty config.");
+			Assert.IsNotNull(service);
+			Assert.IsInstanceOfType(service, typeof(GranicusSubscription));
 		}
 
 		[TestMethod]
-		public void Create_ShouldReturnMock_WhenProviderIsMock()
+		public void Create_ShouldReturnMockSubscription_WhenProviderIsUnknown()
 		{
-			ClearSeededEnvironmentVariables();
+			// Arrange
+			string config = @"{
+				""providerType"": ""Mock"",
+				""apiUrl"": ""https://somewhere.com"",
+				""apiKey"": ""irrelevant""
+			}";
 
-			var config = $"{ProviderVar}=mock";
-			var factory = new SubscriptionFactory(OrgService.Object);
-			var svc = factory.Create(config);
+			var factory = new SubscriptionFactory(_orgService.Object);
 
-			Assert.IsNotNull(svc);
-			Assert.IsInstanceOfType(svc, typeof(MockSubscription));
+			// Act
+			var service = factory.Create(config);
+
+			// Assert
+			Assert.IsNotNull(service);
+			Assert.IsInstanceOfType(service, typeof(MockSubscription));
 		}
 
 		[TestMethod]
-		public void Create_ShouldReturnGranicus_WhenValidConfigProvided()
+		[ExpectedException(typeof(ArgumentException))]
+		public void Create_ShouldThrow_WhenJsonIsInvalid()
 		{
-			ClearSeededEnvironmentVariables();
+			var factory = new SubscriptionFactory(_orgService.Object);
+			string json = @"{invalid json}";
 
-			var config = $"{ProviderVar}=granicus;{ApiUrlVar}=https://api.example.com;{ApiKeyVar}=secret";
-			var factory = new SubscriptionFactory(OrgService.Object);
-			var svc = factory.Create(config);
-
-			Assert.IsNotNull(svc);
-			Assert.IsInstanceOfType(svc, typeof(GranicusSubscription));
+			factory.Create(json);
 		}
 
 		[TestMethod]
+		[ExpectedException(typeof(ArgumentException))]
+		public void Create_ShouldThrow_WhenProviderTypeMissing()
+		{
+			var factory = new SubscriptionFactory(_orgService.Object);
+			string json = @"{""apiUrl"":""https://example.com"",""apiKey"":""secret""}";
+
+			factory.Create(json);
+		}
+
+		[TestMethod]
+		[ExpectedException(typeof(ArgumentException))]
 		public void Create_ShouldThrow_WhenGranicusApiUrlMissing()
 		{
-			ClearSeededEnvironmentVariables();
+			// Arrange
+			string config = @"{
+				""providerType"": ""Granicus"",
+				""apiKey"": ""secret-key""
+			}";
 
-			var config = $"{ProviderVar}=granicus;{ApiKeyVar}=secret";
-			try
-			{
-				var factory = new SubscriptionFactory(OrgService.Object);
-				var svc = factory.Create(config);
-				Assert.Fail("Expected an exception due to missing API URL.");
-			}
-			catch (ArgumentException ex)
-			{
-				StringAssert.Contains(ex.Message, ApiUrlVar, "is required.");
-			}
+			var factory = new SubscriptionFactory(_orgService.Object);
+
+			// Act
+			factory.Create(config);
 		}
 
 		[TestMethod]
+		[ExpectedException(typeof(ArgumentException))]
 		public void Create_ShouldThrow_WhenGranicusApiKeyMissing()
 		{
-			ClearSeededEnvironmentVariables();
+			// Arrange
+			string config = @"{
+				""providerType"": ""Granicus"",
+				""apiUrl"": ""https://api.example.com""
+			}";
 
-			var config = $"{ProviderVar}=granicus;{ApiUrlVar}=https://api.example.com";
-			try
-			{
-				var factory = new SubscriptionFactory(OrgService.Object);
-				var svc = factory.Create(config);
-				Assert.Fail("Expected an exception due to missing API key.");
-			}
-			catch (ArgumentException ex)
-			{
-				StringAssert.Contains(ex.Message, ApiKeyVar, "Missing API Key message mismatch.");
-			}
-		}
+			var factory = new SubscriptionFactory(_orgService.Object);
 
-		[TestMethod]
-		public void Create_ShouldUseEnvironmentVariables_WhenConfigIsMissing()
-		{
-			ClearSeededEnvironmentVariables();
-
-			SeedEnvironmentVariable(ProviderVar, "granicus");
-			SeedEnvironmentVariable(ApiUrlVar, "https://env.example.com");
-			SeedEnvironmentVariable(ApiKeyVar, "env-secret");
-
-			var factory = new SubscriptionFactory(OrgService.Object);
-			var svc = factory.Create(null);
-			Assert.IsNotNull(svc);
-			Assert.IsInstanceOfType(svc, typeof(GranicusSubscription));
-		}
-
-
-		/// <summary>
-		/// Helper to seed environment variable definition + runtime value.
-		/// </summary>
-		private void SeedEnvironmentVariable(
-			string schemaName,
-			string runtimeValue = null,
-			string defaultValue = null)
-		{
-			var entity = new Entity("environmentvariabledefinition")
-			{
-				Id = Guid.NewGuid()
-			};
-
-			if (!string.IsNullOrEmpty(defaultValue))
-				entity["defaultvalue"] = defaultValue;
-
-			if (!string.IsNullOrEmpty(runtimeValue))
-			{
-				// Create linked runtime value
-				var aliasedValue = new AliasedValue("environmentvariablevalue", "value", runtimeValue);
-				entity["value.value"] = aliasedValue;
-			}
-
-			SeededEntities.Add(entity);
-
-			// Setup RetrieveMultiple to return current seeded entities
-			OrgService
-				.Setup(s => s.RetrieveMultiple(It.IsAny<QueryExpression>()))
-				.Returns(() =>
-				{
-					var collection = new EntityCollection();
-					collection.Entities.AddRange(SeededEntities);
-					return collection;
-				});
-		}
-
-		/// <summary>
-		/// Clears all seeded environment variables.
-		/// </summary>
-		private void ClearSeededEnvironmentVariables()
-		{
-			SeededEntities.Clear();
+			// Act
+			factory.Create(config);
 		}
 	}
 }

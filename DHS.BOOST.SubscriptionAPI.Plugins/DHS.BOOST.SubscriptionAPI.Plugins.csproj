@@ -111,8 +111,9 @@
     <Compile Include="APIs\GranicusSubscription.cs" />
     <Compile Include="APIs\ISubscription.cs" />
     <Compile Include="APIs\MockSubscription.cs" />
+    <Compile Include="APIs\SubscriptionConfig.cs" />
     <Compile Include="APIs\SubscriptionFactory.cs" />
-    <Compile Include="EnvironmentVariableHelper.cs" />
+    <Compile Include="EnvironmentHelper.cs" />
     <Compile Include="Plugins\AddSubscriber.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Plugins\CheckSubscriber.cs" />
