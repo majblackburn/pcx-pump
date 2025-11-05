@@ -1,60 +1,82 @@
 ﻿using DHS.BOOST.SubscriptionAPI.Plugins;
 using Microsoft.Xrm.Sdk;
 using System;
+using System.Text.Json;
 
 namespace DHS.BOOST.SubscriptionAPI
 {
+	/// <summary>
+	/// Factory class responsible for creating concrete <see cref="ISubscription"/> instances
+	/// based on configuration provided as a JSON string.
+	/// </summary>
 	public class SubscriptionFactory
 	{
-		private readonly IOrganizationService _orgService;
+		private readonly IOrganizationService _organizationService;
 
-		public SubscriptionFactory(IOrganizationService orgService)
+		/// <summary>
+		/// Initializes a new instance of the <see cref="SubscriptionFactory"/> class.
+		/// </summary>
+		/// <param name="organizationService">Dynamics 365 organization service used for CRM operations.</param>
+		/// <exception cref="ArgumentNullException">Thrown when <paramref name="organizationService"/> is null.</exception>
+		public SubscriptionFactory(IOrganizationService organizationService)
 		{
-			_orgService = orgService;
+			_organizationService = organizationService ?? throw new ArgumentNullException(nameof(organizationService));
 		}
 
-		public ISubscription Create(string config)
+		/// <summary>
+		/// Creates an <see cref="ISubscription"/> implementation based on the specified configuration.
+		/// </summary>
+		/// <param name="jsonConfig">
+		/// A JSON configuration string describing the subscription provider and its connection details.
+		/// Example:
+		/// <code>
+		/// {
+		///   "providerType": "Granicus",
+		///   "apiUrl": "https://example.com",
+		///   "apiKey": "secret-key"
+		/// }
+		/// </code>
+		/// </param>
+		/// <returns>
+		/// A concrete implementation of <see cref="ISubscription"/> corresponding to the specified provider.
+		/// Defaults to <see cref="MockSubscription"/> if the provider type is unknown.
+		/// </returns>
+		/// <exception cref="ArgumentException">Thrown when <paramref name="jsonConfig"/> is invalid or missing required fields.</exception>
+		public ISubscription Create(string jsonConfig)
 		{
-			// Check the config first, then environment variables
-			string providerType = GetConfigValue("boost_SUBSCRIPTION_PROVIDER", config)
-								  ?? EnvironmentVariableHelper.GetEnvironmentVariableValue(_orgService, "boost_SUBSCRIPTION_PROVIDER")
-								  ?? "mock";
+			if (string.IsNullOrWhiteSpace(jsonConfig))
+				throw new ArgumentException("Configuration string cannot be null or empty.", nameof(jsonConfig));
 
-			ISubscription service;
+			SubscriptionConfig settings;
 
-			switch (providerType.ToLowerInvariant())
+			try
+			{
+				settings = JsonSerializer.Deserialize<SubscriptionConfig>(jsonConfig);
+			}
+			catch (JsonException ex)
+			{
+				throw new ArgumentException("Invalid JSON configuration format.", ex);
+			}
+
+			if (settings == null || string.IsNullOrWhiteSpace(settings.ProviderType))
+				throw new ArgumentException("ProviderType must be specified in configuration.");
+
+			switch (settings.ProviderType.ToLowerInvariant())
 			{
 				case "granicus":
-					var apiBaseUrl = GetConfigValue("boost_GRANICUS_API_URL", config)
-									?? EnvironmentVariableHelper.GetEnvironmentVariableValue(_orgService, "boost_GRANICUS_API_URL")
-									?? throw new ArgumentException("boost_GRANICUS_API_URL is required.");
-					var apiKey = GetConfigValue("boost_GRANICUS_API_Key", config)
-									?? EnvironmentVariableHelper.GetEnvironmentVariableValue(_orgService, "boost_GRANICUS_API_Key")
-									?? throw new ArgumentException("boost_GRANICUS_API_Key is required.");
-					service = new GranicusSubscription(apiBaseUrl, apiKey);
-					break;
+					var apiUrl = settings.ApiUrl?.Trim();
+					var apiKey = settings.ApiKey?.Trim();
+
+					if (string.IsNullOrWhiteSpace(apiUrl))
+						throw new ArgumentException("ApiUrl must be set for Granicus provider.");
+					if (string.IsNullOrWhiteSpace(apiKey))
+						throw new ArgumentException("ApiKey must be set for Granicus provider.");
+
+					return new GranicusSubscription(apiUrl, apiKey);
 
 				default:
-					service = new MockSubscription();
-					break;
+					return new MockSubscription();
 			}
-
-			return service;
-		}
-
-		private static string GetConfigValue(string key, string config)
-		{
-			if (string.IsNullOrWhiteSpace(config))
-				return null;
-
-			var pairs = config.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries);
-			foreach (var pair in pairs)
-			{
-				var parts = pair.Split(new[] { '=' }, 2);
-				if (parts.Length == 2 && parts[0].Trim().Equals(key, StringComparison.OrdinalIgnoreCase))
-					return parts[1].Trim();
-			}
-			return null;
 		}
 	}
 }

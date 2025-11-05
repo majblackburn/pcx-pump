@@ -6,16 +6,23 @@ using System;
 
 namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 {
+	/// <summary>
+	/// Base class for subscription plugin tests.
+	/// Provides mocks for CRM services, tracing, and context.
+	/// Supports injecting a custom subscription configuration for testing.
+	/// </summary>
 	public abstract class SubscriptionPluginTestBase
 	{
-		//protected const string SUBSCRIPTION_PROVIDER = "mock";
-
 		protected Mock<IServiceProvider> ServiceProvider;
 		protected Mock<IPluginExecutionContext> Context;
 		protected Mock<ITracingService> Tracing;
 		protected Mock<IOrganizationServiceFactory> ServiceFactory;
 		protected Mock<IOrganizationService> OrgService;
-		protected Mock<ISubscription> SubscriptionService;
+
+		/// <summary>
+		/// Optional JSON config to inject into SubscriptionFactory for testing.
+		/// </summary>
+		protected string SubscriptionConfigJson;
 
 		[TestInitialize]
 		public void BaseInitialize()
@@ -25,40 +32,42 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 			Tracing = new Mock<ITracingService>();
 			ServiceFactory = new Mock<IOrganizationServiceFactory>();
 			OrgService = new Mock<IOrganizationService>();
-			SubscriptionService = new Mock<ISubscription>();
 
-			ServiceProvider.Setup(s => s.GetService(typeof(IPluginExecutionContext)))
+			// Setup property backing for Input/OutputParameters
+			Context.SetupAllProperties();
+			var inputParameters = new ParameterCollection();
+			var outputParameters = new ParameterCollection();
+			Context.SetupGet(c => c.InputParameters).Returns(inputParameters);
+			Context.SetupGet(c => c.OutputParameters).Returns(outputParameters);
+			Context.SetupGet(c => c.UserId).Returns(Guid.NewGuid());
+
+			// Setup service provider mocks
+			ServiceProvider.Setup(sp => sp.GetService(typeof(IPluginExecutionContext)))
 						   .Returns(Context.Object);
-			ServiceProvider.Setup(s => s.GetService(typeof(ITracingService)))
+			ServiceProvider.Setup(sp => sp.GetService(typeof(ITracingService)))
 						   .Returns(Tracing.Object);
-			ServiceProvider.Setup(s => s.GetService(typeof(IOrganizationServiceFactory)))
+			ServiceProvider.Setup(sp => sp.GetService(typeof(IOrganizationServiceFactory)))
 						   .Returns(ServiceFactory.Object);
 			ServiceFactory.Setup(f => f.CreateOrganizationService(It.IsAny<Guid>()))
 						  .Returns(OrgService.Object);
 
-			SubscriptionFactoryTest.SetTestInstance(SubscriptionService.Object);
-		}
-
-		[TestCleanup]
-		public void BaseCleanup()
-		{
-			SubscriptionFactoryTest.SetTestInstance(null);
+			// Default test config
+			if (SubscriptionConfigJson == null)
+			{
+				SubscriptionConfigJson = @"{""providerType"":""Mock""}";
+			}
 		}
 
 		/// <summary>
-		/// Helper to mock subscription and contact retrieval for a simple "contact" customer
+		/// Helper to mock a subscription record for a contact customer.
 		/// </summary>
 		protected void SetupContactSubscription(string email = "user@example.com", string topicId = "topic123")
 		{
 			var targetRef = new EntityReference("boost_subscription", Guid.NewGuid());
-			Context.SetupGet(c => c.InputParameters)
-				   .Returns(new ParameterCollection { { "Target", targetRef } });
-			Context.SetupGet(c => c.OutputParameters)
-				   .Returns(new ParameterCollection());
-			Context.SetupGet(c => c.UserId).Returns(Guid.NewGuid());
+			Context.Object.InputParameters["Target"] = targetRef;
 
 			// Subscription record
-			var subscription = new Entity("boost_subscription");
+			var subscription = new Entity("boost_subscription") { Id = targetRef.Id };
 			subscription["boost_customerid"] = new EntityReference("contact", Guid.NewGuid());
 			subscription["boost_productid"] = new EntityReference("boost_product", Guid.NewGuid());
 			subscription["product.boost_name"] = new AliasedValue("product", "boost_name", topicId);
@@ -67,30 +76,15 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 					  .Returns(new EntityCollection(new[] { subscription }));
 
 			// Contact record
-			var contact = new Entity("contact");
-			contact["emailaddress1"] = email;
-			contact["fullname"] = "Test User";
+			var contact = new Entity("contact")
+			{
+				Id = ((EntityReference)subscription["boost_customerid"]).Id,
+				["emailaddress1"] = email,
+				["fullname"] = "Test User"
+			};
 
-			OrgService.Setup(s => s.Retrieve("contact", It.IsAny<Guid>(), It.IsAny<ColumnSet>()))
+			OrgService.Setup(s => s.Retrieve("contact", contact.Id, It.IsAny<ColumnSet>()))
 					  .Returns(contact);
-		}
-	}
-
-	public static class SubscriptionFactoryTest
-	{
-		private static ISubscription _testInstance;
-
-		public static void SetTestInstance(ISubscription instance)
-		{
-			_testInstance = instance;
-		}
-
-		public static ISubscription Create(string config)
-		{
-			if (_testInstance != null)
-				return _testInstance;
-
-			throw new NotImplementedException("Test double not configured for SubscriptionFactory.Create.");
 		}
 	}
 }
