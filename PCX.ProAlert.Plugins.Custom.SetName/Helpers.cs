@@ -546,6 +546,7 @@ namespace DHS.BOOST.SetName
                 // Retrieve the name
                 var entityRef = service.Retrieve(lookupRef.LogicalName, lookupRef.Id, new ColumnSet(refNameField));
                 refName = entityRef.GetAttributeValue<string>(refNameField);
+                logger.Trace($"Retrieved name: {refName}");
             }
             return refName;
         }
