@@ -130,9 +130,9 @@
       <Project>{5d93f0ec-614c-497f-a17d-ad05bd8a0866}</Project>
       <Name>DHS.BOOST.D365.Plugins</Name>
     </ProjectReference>
-    <ProjectReference Include="..\DHS.BOOST.Plugins\DHS.BOOST.Plugins.csproj">
+    <ProjectReference Include="..\DHS.BOOST.Plugins\DHS.BOOST.Shared.csproj">
       <Project>{21f8d8fa-d224-49b4-bc56-e80854927993}</Project>
-      <Name>DHS.BOOST.Plugins</Name>
+      <Name>DHS.BOOST.Shared</Name>
     </ProjectReference>
     <ProjectReference Include="..\PCX.ProAlert.Plugins.Custom.SetName\DHS.BOOST.SetName.csproj">
       <Project>{cd371658-171b-46f6-8d63-a8cb3da15365}</Project>
