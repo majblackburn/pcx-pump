@@ -20,6 +20,7 @@ namespace DHS.BOOST.D365.Plugins
         private const string LogicalNameToHandle = "contact";
         private const string PreImageName = "Image";
         private const string PostImageName = "Image";
+        
 
         public void Execute(IServiceProvider serviceProvider)
         {
@@ -74,11 +75,16 @@ namespace DHS.BOOST.D365.Plugins
                             if(context.PreEntityImages.Contains("Image"))
                                 preContact = context.PreEntityImages["Image"];
                         else
-                                throw new InvalidPluginExecutionException("Update processing requires a Pre Image for Contact.");
+                            {
+                                preContact = curContact;
+                                tracer.Trace("PreImage not found, using Target entity for previous Contact.");
+                            }
                             if (context.PostEntityImages.Contains("Image"))
                                 curContact = context.PostEntityImages["Image"];
                             else
-                                throw new InvalidPluginExecutionException("Update processing requires a Post Image for Contact.");
+                            {
+                                tracer.Trace("PostImage not found, using Target entity for current Contact.");
+                            }
 
                             HandleUpdate(context, service, tracer, preContact, curContact);
                             break;
@@ -114,29 +120,13 @@ namespace DHS.BOOST.D365.Plugins
                 throw new InvalidPluginExecutionException($"An error occurred in Contact plugin: {ex.Message}", ex);
             }
         }
-        // Given an EntityReference, retrieve the record and return the "name" field
-        private String GetEntityReferenceName(IPluginExecutionContext context, IOrganizationService service, ITracingService tracer, EntityReference record)
-        {
-            //retrieve Name field value
-            ColumnSet columnsToRetrieve = new ColumnSet("name");
-            Entity orgRecord = service.Retrieve(record.LogicalName, record.Id, columnsToRetrieve);
-            string name = null;
-
-            if (orgRecord != null)
-            {
-                name = AttributeHelperClass.SafeGetAttribute<string>(orgRecord, "name");
-            }
-            tracer.Trace("Get record Name: " + name);
-            return name;
-        }
-
-        
         private void OnCreation(IPluginExecutionContext context, IOrganizationService service, ITracingService tracer, Entity thisContact)
         {
             tracer.Trace("OnCreation()");
             string primaryEmail = AttributeHelperClass.SafeGetAttribute<string>(thisContact, "emailaddress1");
             string fullname = AttributeHelperClass.SafeGetAttribute<string>(thisContact, "fullname");
             EntityReference organizationid = AttributeHelperClass.SafeGetAttribute<EntityReference>(thisContact, "boost_organizationid");
+            EntityReference boost_stateid = AttributeHelperClass.SafeGetAttribute<EntityReference>(thisContact, "boost_stateid");
 
             //create email address
             if (!string.IsNullOrEmpty(primaryEmail))
@@ -156,9 +146,17 @@ namespace DHS.BOOST.D365.Plugins
                 Entity newContactAffiliation = new Entity("boost_contactaffiliation");
                 newContactAffiliation["boost_contactid"] = new EntityReference("contact", thisContact.Id);
                 newContactAffiliation["boost_organizationid"] = new EntityReference(organizationid.LogicalName, organizationid.Id);
-                string orgName = GetEntityReferenceName(context, service, tracer, organizationid);
+                string orgName = AttributeHelperClass.GetEntityReferenceName(service, organizationid, tracer);
                 Guid newContactAffiliationGuid = service.Create(newContactAffiliation);
                 tracer.Trace($"Created New Contact Affiliation {newContactAffiliationGuid} for Contact: {fullname}");
+            }
+
+            //populate address1_stateorprovince from boost_stateid if boost_stateid is not empty
+            if (boost_stateid != null)
+            {
+                string stateName = AttributeHelperClass.GetEntityReferenceName(service, boost_stateid, tracer);
+                thisContact["address1_stateorprovince"]= stateName;
+                tracer.Trace("Updating address1_stateorprovince to: " + stateName);
             }
         }
         private void HandleUpdate(IPluginExecutionContext context, IOrganizationService service, ITracingService tracer, Entity preContact, Entity curContact)
@@ -167,6 +165,7 @@ namespace DHS.BOOST.D365.Plugins
 
             OnOrgChange(context, service, tracer, preContact, curContact);
             OnEmailChange(context, service, tracer, preContact, curContact);
+            OnStateChange(context, service, tracer, preContact, curContact);
             SubscriptionMethods.OnStatusChange(curContact, preContact, service, tracer);
         }
 
@@ -190,7 +189,7 @@ namespace DHS.BOOST.D365.Plugins
                 Entity newContactAffiliation = new Entity("boost_contactaffiliation");
                 newContactAffiliation["boost_contactid"] = new EntityReference("contact", curContact.Id);
                 newContactAffiliation["boost_organizationid"] = new EntityReference(organizationid.LogicalName, organizationid.Id);
-                string orgName = GetEntityReferenceName(context, service, tracer, organizationid);
+                string orgName = AttributeHelperClass.GetEntityReferenceName(service, organizationid, tracer); 
                 string fullname = AttributeHelperClass.SafeGetAttribute<string>(curContact, "fullname");
 
                 newContactAffiliation["boost_name"] = fullname + " - " + orgName;
@@ -222,6 +221,24 @@ namespace DHS.BOOST.D365.Plugins
                 tracer.Trace($"Created new email address for Contact: {fullname}");
                 //todo: question: if email is changed, need deActivate previous email address record?and its subscription?
                 //create new Subscriptions for new email address??
+            }
+        }
+
+        private void OnStateChange(IPluginExecutionContext context, IOrganizationService service, ITracingService tracer, Entity preContact, Entity curContact)
+        {
+            tracer.Trace("OnStateChange()");
+            EntityReference boost_stateid = AttributeHelperClass.SafeGetAttribute<EntityReference>(curContact, "boost_stateid");
+            EntityReference pre_boost_stateid = AttributeHelperClass.SafeGetAttribute<EntityReference>(preContact, "boost_stateid");
+
+            //update address1_stateorprovince if boost_stateid is changed
+            if (boost_stateid != null && !boost_stateid.Equals(pre_boost_stateid))
+            {
+                curContact["address1_stateorprovince"] = AttributeHelperClass.GetEntityReferenceName(service, boost_stateid, tracer);
+                tracer.Trace("Updated address1_stateorprovince to: " + curContact["address1_stateorprovince"]);
+            }
+            else
+            {
+                tracer.Trace("stateid is not changed or is blank");
             }
         }
     }

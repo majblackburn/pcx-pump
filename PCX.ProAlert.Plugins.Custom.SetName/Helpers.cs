@@ -532,8 +532,8 @@ namespace DHS.BOOST.SetName
         {
             if (logger == null) logger = new DummyLogger();
             logger.Trace("GetEntityReferenceName");
-            string refName = string.Empty;
-            string refNameField = publisher + "_name";
+            string refName = null;
+            string refNameField = null;
 
             // lookupRef.Name will likely be null here on Create
             if (lookupRef != null)
@@ -542,6 +542,14 @@ namespace DHS.BOOST.SetName
                 {
                     refName = lookupRef.Name;
                     return refName;
+                }
+                if (lookupRef.LogicalName.Contains(publisher))
+                {
+                    refNameField = lookupRef.LogicalName + "_name";
+                }
+                else
+                {
+                    refNameField = publisher + "_name";
                 }
                 // Retrieve the name
                 var entityRef = service.Retrieve(lookupRef.LogicalName, lookupRef.Id, new ColumnSet(refNameField));

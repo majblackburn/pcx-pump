@@ -112,7 +112,7 @@ namespace PCX.ProAlert.Plugins.Custom.SetName
                         // if entityreference name is empty, try to get the name. For some creation case, lookup id is available but name is not available yet
                         if (attrType.ToLower().Equals("entityreference") && string.IsNullOrEmpty(attrVal))
                         {
-                            attrVal=AttributeHelperClass.GetEntityReferenceName(service, publisher, entity.GetAttributeValue<EntityReference>(key), logger);
+                            attrVal = AttributeHelperClass.GetEntityReferenceName(service, publisher, entity.GetAttributeValue<EntityReference>(key), logger);
                         }
                         if (string.IsNullOrEmpty(attrVal) && config.RequireAll)
                         {
