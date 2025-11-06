@@ -21,7 +21,6 @@ namespace DHS.BOOST.D365.Plugins
         private const string PreImageName = "Image";
         private const string PostImageName = "Image";
         
-
         public void Execute(IServiceProvider serviceProvider)
         {
             if (serviceProvider == null) throw new ArgumentNullException(nameof(serviceProvider));
