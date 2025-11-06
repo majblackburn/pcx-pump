@@ -569,7 +569,7 @@ namespace DHS.BOOST.D365.Plugins
                 }
                 // Retrieve the name
                 var entityRef = service.Retrieve(lookupRef.LogicalName, lookupRef.Id, new ColumnSet(refNameField));
-                refName = entityRef.GetAttributeValue<string>(refNameField);
+                refName = entityRef != null ? entityRef.GetAttributeValue<string>(refNameField) : null;
                 logger.Trace($"Retrieved name: {refName}");
             }
             return refName;

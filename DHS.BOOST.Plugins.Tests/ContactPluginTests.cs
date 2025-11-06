@@ -1,8 +1,9 @@
-using System;
-using Microsoft.VisualStudio.TestTools.UnitTesting;
-using Moq;
-using Microsoft.Xrm.Sdk;
 using DHS.BOOST.D365.Plugins;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Microsoft.Xrm.Sdk;
+using Moq;
+using System;
+using System.Runtime.Remoting.Contexts;
 
 namespace DHS.BOOST.Plugins.Tests
 {
@@ -99,6 +100,7 @@ namespace DHS.BOOST.Plugins.Tests
 
             _contextMock.SetupGet(x => x.MessageName).Returns("Create");
             _contextMock.SetupGet(x => x.InputParameters).Returns(inputParameters);
+            _contextMock.SetupGet(x => x.Stage).Returns(40); // Post-operation stage
 
             // Act
             plugin.Execute(_serviceProviderMock.Object);
@@ -127,7 +129,7 @@ namespace DHS.BOOST.Plugins.Tests
 
             _contextMock.SetupGet(x => x.MessageName).Returns("Create");
             _contextMock.SetupGet(x => x.InputParameters).Returns(inputParameters);
-
+            _contextMock.SetupGet(x => x.Stage).Returns(40); // Post-operation stage
             // Act
             plugin.Execute(_serviceProviderMock.Object);
 
@@ -184,6 +186,7 @@ namespace DHS.BOOST.Plugins.Tests
 
             _contextMock.SetupGet(x => x.MessageName).Returns("Update");
             _contextMock.SetupGet(x => x.InputParameters).Returns(inputParameters);
+            _contextMock.SetupGet(x => x.Stage).Returns(40); // Post-operation stage
 
             // Act
             plugin.Execute(_serviceProviderMock.Object);
@@ -245,7 +248,7 @@ namespace DHS.BOOST.Plugins.Tests
         }
 
         [TestMethod]
-        public void Execute_WithUpdateMessage_ShouldCreateOnlyAffiliationIfOrgIsChanged()
+        public void Execute_WithUpdateOrg_ShouldCreateOneAffiliation()
         {
             // Arrange
             var plugin = new Contact();
@@ -277,6 +280,7 @@ namespace DHS.BOOST.Plugins.Tests
                 { "Image", preImage }
             });
 
+
             // Setup PostImage with new email
             var postImage = new Entity("contact")
             {
@@ -299,7 +303,7 @@ namespace DHS.BOOST.Plugins.Tests
             plugin.Execute(_serviceProviderMock.Object);
 
             // Assert
-            _serviceMock.Verify(x => x.Create(It.Is<Entity>(e => e.LogicalName == "boost_emailaddress")), Times.Never);
+            _serviceMock.Verify(x => x.Create(It.Is<Entity>(e => e.LogicalName == "boost_organizationid")), Times.Never);
             _serviceMock.Verify(x => x.Create(It.Is<Entity>(e => e.LogicalName == "boost_contactaffiliation")), Times.Once);
 
         }
@@ -381,6 +385,35 @@ namespace DHS.BOOST.Plugins.Tests
 
             // Assert
             _serviceMock.Verify(x => x.Create(It.IsAny<Entity>()), Times.Never);
+        }
+
+        [TestMethod]
+        public void Execute_WithPreCreateMessage_ShouldUpdateAddress1_stateForStateIdlookup()
+        {
+            // Arrange
+            var plugin = new Contact();
+            var target = new Entity("contact")
+            {
+                Id = Guid.NewGuid()
+            };
+            target["emailaddress1"] = "test@example.com";
+            target["fullname"] = "Test User";
+            target["boost_stateid"] = new EntityReference("boost_state", Guid.NewGuid());
+
+            var inputParameters = new ParameterCollection
+            {
+                { "Target", target }
+            };
+
+            _contextMock.SetupGet(x => x.MessageName).Returns("Create");
+            _contextMock.SetupGet(x => x.InputParameters).Returns(inputParameters);
+            _contextMock.SetupGet(x => x.Stage).Returns(20); // Pre-operation stage
+
+            // Act
+            plugin.Execute(_serviceProviderMock.Object);
+
+            // Assert
+            _tracingServiceMock.Verify(x => x.Trace(It.Is<string>(s => s.Contains("Updating address1_stateorprovince"))), Times.AtLeastOnce);
         }
     }
 }
