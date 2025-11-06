@@ -72,9 +72,9 @@ namespace DHS.BOOST.D365.Plugins
                             OnCreation(context, service, tracer, curContact);
                             break;
                         case "Update":
-                            if(context.PreEntityImages.Contains("Image"))
+                            if (context.PreEntityImages.Contains("Image"))
                                 preContact = context.PreEntityImages["Image"];
-                        else
+                            else
                             {
                                 preContact = curContact;
                                 tracer.Trace("PreImage not found, using Target entity for previous Contact.");
@@ -128,35 +128,45 @@ namespace DHS.BOOST.D365.Plugins
             EntityReference organizationid = AttributeHelperClass.SafeGetAttribute<EntityReference>(thisContact, "boost_organizationid");
             EntityReference boost_stateid = AttributeHelperClass.SafeGetAttribute<EntityReference>(thisContact, "boost_stateid");
 
-            //create email address
-            if (!string.IsNullOrEmpty(primaryEmail))
+            if (context.Stage > 30 || context.Mode == 1)// postoperation or asynchronous
             {
-                Entity newEmail = new Entity("boost_emailaddress");
-                newEmail["boost_contactid"] = new EntityReference("contact", thisContact.Id);
-                newEmail["boost_emailaddress"] = primaryEmail;
-                Guid nemwEmailGuid = service.Create(newEmail);
-                tracer.Trace($"Created contact {nemwEmailGuid} for: {fullname}");
-            }
+                tracer.Trace("PostOperation logic");
+                //create email address
+                if (!string.IsNullOrEmpty(primaryEmail))
+                {
+                    tracer.Trace("Creating email address record for: " + fullname + ", email: " + primaryEmail);
+                    Entity newEmail = new Entity("boost_emailaddress");
+                    newEmail["boost_contactid"] = new EntityReference("contact", thisContact.Id);
+                    newEmail["boost_emailaddress"] = primaryEmail;
+                    Guid nemwEmailGuid = service.Create(newEmail);
+                    tracer.Trace($"Created contact {nemwEmailGuid} for: {fullname}");
+                }
 
-            //Question: still auto create Subscription for the new contact with org? how about the start date?
-            //create contact affiliation
-            //todo: handle start/end date nulls in SubscriptionMethods
-            if (organizationid != null)
-            {
-                Entity newContactAffiliation = new Entity("boost_contactaffiliation");
-                newContactAffiliation["boost_contactid"] = new EntityReference("contact", thisContact.Id);
-                newContactAffiliation["boost_organizationid"] = new EntityReference(organizationid.LogicalName, organizationid.Id);
-                string orgName = AttributeHelperClass.GetEntityReferenceName(service, organizationid, tracer);
-                Guid newContactAffiliationGuid = service.Create(newContactAffiliation);
-                tracer.Trace($"Created New Contact Affiliation {newContactAffiliationGuid} for Contact: {fullname}");
+                //Question: still auto create Subscription for the new contact with org? how about the start date?
+                //create contact affiliation
+                //todo: handle start/end date nulls in SubscriptionMethods
+                if (organizationid != null)
+                {
+                    tracer.Trace("Creating contact affiliation record for: " + fullname);
+                    Entity newContactAffiliation = new Entity("boost_contactaffiliation");
+                    newContactAffiliation["boost_contactid"] = new EntityReference("contact", thisContact.Id);
+                    newContactAffiliation["boost_organizationid"] = new EntityReference(organizationid.LogicalName, organizationid.Id);
+                    string orgName = AttributeHelperClass.GetEntityReferenceName(service, organizationid, tracer);
+                    Guid newContactAffiliationGuid = service.Create(newContactAffiliation);
+                    tracer.Trace($"Created New Contact Affiliation {newContactAffiliationGuid} for Contact: {fullname}, Org: {orgName}");
+                }
             }
-
-            //populate address1_stateorprovince from boost_stateid if boost_stateid is not empty
-            if (boost_stateid != null)
+            if (context.Stage <=20 || context.Mode == 1)// PreOperation or PreValidation
             {
-                string stateName = AttributeHelperClass.GetEntityReferenceName(service, boost_stateid, tracer);
-                thisContact["address1_stateorprovince"]= stateName;
-                tracer.Trace("Updating address1_stateorprovince to: " + stateName);
+                tracer.Trace("PreOperation logic");
+                //populate address1_stateorprovince from boost_stateid if boost_stateid is not empty
+                if (boost_stateid != null)
+                {
+                    tracer.Trace("Setting address1_stateorprovince from boost_stateid for: " + fullname);
+                    string stateName = AttributeHelperClass.GetEntityReferenceName(service, boost_stateid, tracer);
+                    thisContact["address1_stateorprovince"] = stateName;
+                    tracer.Trace("Updating address1_stateorprovince to: " + stateName);
+                }
             }
         }
         private void HandleUpdate(IPluginExecutionContext context, IOrganizationService service, ITracingService tracer, Entity preContact, Entity curContact)
@@ -221,6 +231,10 @@ namespace DHS.BOOST.D365.Plugins
                 tracer.Trace($"Created new email address for Contact: {fullname}");
                 //todo: question: if email is changed, need deActivate previous email address record?and its subscription?
                 //create new Subscriptions for new email address??
+            }
+            else
+            {
+                tracer.Trace("primaryEmail is not changed or is blank");
             }
         }
 

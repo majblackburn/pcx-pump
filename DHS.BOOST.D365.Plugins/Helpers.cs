@@ -543,7 +543,7 @@ namespace DHS.BOOST.D365.Plugins
         public static string GetEntityReferenceName(IOrganizationService service, EntityReference lookupRef, ITracingService logger = null)
         {
             if (logger == null) logger = new DummyLogger();
-            logger.Trace("GetEntityReferenceName");
+            logger.Trace($"GetEntityReferenceName for {lookupRef.LogicalName}");
             string refName = null;
             string refNameField = null;
 
@@ -557,11 +557,15 @@ namespace DHS.BOOST.D365.Plugins
                 }
                 if (lookupRef.LogicalName.Contains(publisher))
                 {
-                    refNameField = lookupRef.LogicalName + "_name";
+                    refNameField = publisher + "_name";
+                }
+                else if (lookupRef.LogicalName == "contact" || lookupRef.LogicalName == "systemuser" || lookupRef.LogicalName == "lead")
+                {
+                    refNameField = "fullname";
                 }
                 else
                 {
-                    refNameField = publisher + "_name";
+                    refNameField =  "name";
                 }
                 // Retrieve the name
                 var entityRef = service.Retrieve(lookupRef.LogicalName, lookupRef.Id, new ColumnSet(refNameField));

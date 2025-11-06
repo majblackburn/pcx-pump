@@ -545,11 +545,15 @@ namespace DHS.BOOST.SetName
                 }
                 if (lookupRef.LogicalName.Contains(publisher))
                 {
-                    refNameField = lookupRef.LogicalName + "_name";
+                    refNameField = publisher + "_name";
+                }
+                else if (lookupRef.LogicalName == "contact" || lookupRef.LogicalName == "systemuser" || lookupRef.LogicalName == "lead")
+                {
+                    refNameField = "fullname";
                 }
                 else
                 {
-                    refNameField = publisher + "_name";
+                    refNameField = "name";
                 }
                 // Retrieve the name
                 var entityRef = service.Retrieve(lookupRef.LogicalName, lookupRef.Id, new ColumnSet(refNameField));
