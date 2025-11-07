@@ -499,7 +499,14 @@ namespace DHS.BOOST.D365.Plugins
                 //SubscriptionMethods.CreateSubscriptions(fullname, new EntityReference("contact", thisContact.Id), orgRef, emailRef, service, tracer);
             }
 
-            tracing.Trace($"{curEntity.LogicalName}: was changed.");
+            if (!becameActive && !becameInactive)
+            {
+                tracing.Trace($"{curEntity.LogicalName}: status unchanged.");
+            }
+            else
+            {
+                tracing.Trace($"{curEntity.LogicalName}: was changed.");
+            }
         }
 
 

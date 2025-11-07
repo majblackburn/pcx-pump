@@ -15,6 +15,7 @@ namespace PCX.ProAlert.Plugins.Custom.SetName
     public class SetName : PluginBase
     {
         private readonly string _unsecureString;
+        private const string publisher = "boost";
 
         public SetName(string unsecureString)
         {
@@ -107,7 +108,13 @@ namespace PCX.ProAlert.Plugins.Custom.SetName
                     {
                         logger.Trace($"Attribute {key} found on entity {entity.LogicalName} with type {attrType}");
                         string attrVal = AttributeHelperClass.GetAttributeValueBasedOnType(serviceSystemAccount, service, logger, entity, entity, attrType, key, true);
-                        if (string.IsNullOrEmpty(attrVal)&& config.RequireAll)
+
+                        // if entityreference name is empty, try to get the name. For some creation case, lookup id is available but name is not available yet
+                        if (attrType.ToLower().Equals("entityreference") && string.IsNullOrEmpty(attrVal))
+                        {
+                            attrVal = AttributeHelperClass.GetEntityReferenceName(service, publisher, entity.GetAttributeValue<EntityReference>(key), logger);
+                        }
+                        if (string.IsNullOrEmpty(attrVal) && config.RequireAll)
                         {
                             logger.Trace($"Value for {key} is null or empty");
                             missingKeys.Add(key);
