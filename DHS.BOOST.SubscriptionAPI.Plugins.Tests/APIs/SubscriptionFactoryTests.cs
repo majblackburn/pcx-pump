@@ -21,7 +21,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		public void Create_ShouldThrow_WhenConfigIsNull()
 		{
 			// Arrange
-			var factory = new SubscriptionFactory(_orgService.Object);
+			var factory = new SubscriptionServiceFactory(_orgService.Object);
 
 			// Act
 			factory.Create(null);
@@ -32,7 +32,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		public void Create_ShouldThrow_WhenConfigIsEmpty()
 		{
 			// Arrange
-			var factory = new SubscriptionFactory(_orgService.Object);
+			var factory = new SubscriptionServiceFactory(_orgService.Object);
 
 			// Act
 			factory.Create(string.Empty);
@@ -48,14 +48,14 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 				""apiKey"": ""secret-key""
 			}";
 
-			var factory = new SubscriptionFactory(_orgService.Object);
+			var factory = new SubscriptionServiceFactory(_orgService.Object);
 
 			// Act
 			var service = factory.Create(config);
 
 			// Assert
 			Assert.IsNotNull(service);
-			Assert.IsInstanceOfType(service, typeof(GranicusSubscription));
+			Assert.IsInstanceOfType(service, typeof(Granicus.GranicusSubscriptionService));
 		}
 
 		[TestMethod]
@@ -68,21 +68,21 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 				""apiKey"": ""irrelevant""
 			}";
 
-			var factory = new SubscriptionFactory(_orgService.Object);
+			var factory = new SubscriptionServiceFactory(_orgService.Object);
 
 			// Act
 			var service = factory.Create(config);
 
 			// Assert
 			Assert.IsNotNull(service);
-			Assert.IsInstanceOfType(service, typeof(MockSubscription));
+			Assert.IsInstanceOfType(service, typeof(Mock.MockSubscriptionService));
 		}
 
 		[TestMethod]
 		[ExpectedException(typeof(ArgumentException))]
 		public void Create_ShouldThrow_WhenJsonIsInvalid()
 		{
-			var factory = new SubscriptionFactory(_orgService.Object);
+			var factory = new SubscriptionServiceFactory(_orgService.Object);
 			string json = @"{invalid json}";
 
 			factory.Create(json);
@@ -92,7 +92,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		[ExpectedException(typeof(ArgumentException))]
 		public void Create_ShouldThrow_WhenProviderTypeMissing()
 		{
-			var factory = new SubscriptionFactory(_orgService.Object);
+			var factory = new SubscriptionServiceFactory(_orgService.Object);
 			string json = @"{""apiUrl"":""https://example.com"",""apiKey"":""secret""}";
 
 			factory.Create(json);
@@ -108,7 +108,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 				""apiKey"": ""secret-key""
 			}";
 
-			var factory = new SubscriptionFactory(_orgService.Object);
+			var factory = new SubscriptionServiceFactory(_orgService.Object);
 
 			// Act
 			factory.Create(config);
@@ -124,7 +124,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 				""apiUrl"": ""https://api.example.com""
 			}";
 
-			var factory = new SubscriptionFactory(_orgService.Object);
+			var factory = new SubscriptionServiceFactory(_orgService.Object);
 
 			// Act
 			factory.Create(config);

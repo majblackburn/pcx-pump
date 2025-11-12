@@ -3,28 +3,28 @@ using Microsoft.Xrm.Sdk;
 using System;
 using System.Text.Json;
 
-namespace DHS.BOOST.SubscriptionAPI
+namespace DHS.BOOST.SubscriptionAPI.Plugins
 {
 	/// <summary>
-	/// Factory class responsible for creating concrete <see cref="ISubscription"/> instances
+	/// Factory class responsible for creating concrete <see cref="ISubscriptionService"/> instances
 	/// based on configuration provided as a JSON string.
 	/// </summary>
-	public class SubscriptionFactory
+	public class SubscriptionServiceFactory
 	{
 		private readonly IOrganizationService _organizationService;
 
 		/// <summary>
-		/// Initializes a new instance of the <see cref="SubscriptionFactory"/> class.
+		/// Initializes a new instance of the <see cref="SubscriptionServiceFactory"/> class.
 		/// </summary>
 		/// <param name="organizationService">Dynamics 365 organization service used for CRM operations.</param>
 		/// <exception cref="ArgumentNullException">Thrown when <paramref name="organizationService"/> is null.</exception>
-		public SubscriptionFactory(IOrganizationService organizationService)
+		public SubscriptionServiceFactory(IOrganizationService organizationService)
 		{
 			_organizationService = organizationService ?? throw new ArgumentNullException(nameof(organizationService));
 		}
 
 		/// <summary>
-		/// Creates an <see cref="ISubscription"/> implementation based on the specified configuration.
+		/// Creates an <see cref="ISubscriptionService"/> implementation based on the specified configuration.
 		/// </summary>
 		/// <param name="jsonConfig">
 		/// A JSON configuration string describing the subscription provider and its connection details.
@@ -38,20 +38,20 @@ namespace DHS.BOOST.SubscriptionAPI
 		/// </code>
 		/// </param>
 		/// <returns>
-		/// A concrete implementation of <see cref="ISubscription"/> corresponding to the specified provider.
+		/// A concrete implementation of <see cref="ISubscriptionService"/> corresponding to the specified provider.
 		/// Defaults to <see cref="MockSubscription"/> if the provider type is unknown.
 		/// </returns>
 		/// <exception cref="ArgumentException">Thrown when <paramref name="jsonConfig"/> is invalid or missing required fields.</exception>
-		public ISubscription Create(string jsonConfig)
+		public ISubscriptionService Create(string jsonConfig)
 		{
 			if (string.IsNullOrWhiteSpace(jsonConfig))
 				throw new ArgumentException("Configuration string cannot be null or empty.", nameof(jsonConfig));
 
-			SubscriptionConfig settings;
+			ProviderConfig settings;
 
 			try
 			{
-				settings = JsonSerializer.Deserialize<SubscriptionConfig>(jsonConfig);
+				settings = JsonSerializer.Deserialize<ProviderConfig>(jsonConfig);
 			}
 			catch (JsonException ex)
 			{
@@ -72,10 +72,10 @@ namespace DHS.BOOST.SubscriptionAPI
 					if (string.IsNullOrWhiteSpace(apiKey))
 						throw new ArgumentException("ApiKey must be set for Granicus provider.");
 
-					return new GranicusSubscription(apiUrl, apiKey);
+					return new Granicus.GranicusSubscriptionService(apiUrl, apiKey);
 
 				default:
-					return new MockSubscription();
+					return new Mock.MockSubscriptionService();
 			}
 		}
 	}

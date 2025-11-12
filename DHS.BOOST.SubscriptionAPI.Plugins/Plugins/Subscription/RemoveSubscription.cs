@@ -16,9 +16,9 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 	/// </list>
 	/// </remarks>
 
-	public class RemoveSubscriber : SubscriptionBase
+	public class RemoveSubscription : SubscriptionBase
 	{
-		public RemoveSubscriber(string subscriptionConfigJson = null)
+		public RemoveSubscription(string subscriptionConfigJson = null)
 			: base(subscriptionConfigJson) { }
 
 		/// <summary>
@@ -35,7 +35,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 
 				TracingService.Trace("RemoveSubscriber: SubscriberId={0}, TopicId={1}", SubscriberId, TopicId);
 
-				success = SubscriptionService.RemoveSubscriber(SubscriberId, TopicId);
+				success = SubscriptionService.RemoveSubscription(SubscriberId, TopicId);
 
 				message = success
 					? $"Subscriber '{SubscriberId}' has been successfully removed from topic '{TopicId}'."
