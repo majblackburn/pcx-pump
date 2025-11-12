@@ -12,7 +12,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 	/// <remarks>
 	/// This base class:
 	/// - Initializes plugin context, tracing, and organization services.
-	/// - Creates an <see cref="ISubscription"/> provider via <see cref="SubscriptionFactory"/>.
+	/// - Creates an <see cref="ISubscriptionService"/> provider via <see cref="SubscriptionServiceFactory"/>.
 	/// - Validates and retrieves the target <c>boost_subscription</c> record,
 	///   resolving the associated product (<see cref="TopicId"/>) and subscriber email (<see cref="SubscriberId"/>).
 	/// Derived plugins should call <see cref="Execute(IServiceProvider)"/> on the base
@@ -24,7 +24,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 		protected ITracingService TracingService { get; private set; }
 		protected IPluginExecutionContext Context { get; private set; }
 		protected IOrganizationService Service { get; private set; }
-		protected ISubscription SubscriptionService { get; private set; }
+		protected ISubscriptionService SubscriptionService { get; private set; }
 		protected Entity Subscription { get; private set; }
 		protected string SubscriberId { get; private set; }
 		protected string TopicId { get; private set; }
@@ -70,7 +70,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 				string config = _subscriptionConfigJson
 					?? EnvironmentHelper.GetVariableValue(Service, "boost_SUBSCRIPTION_CONFIG")
 					?? throw new InvalidPluginExecutionException("Environment variable 'boost_SUBSCRIPTION_CONFIG' is required.");
-				SubscriptionFactory factory = new SubscriptionFactory(Service);
+				SubscriptionServiceFactory factory = new SubscriptionServiceFactory(Service);
 				SubscriptionService = factory.Create(config)
 					?? throw new InvalidPluginExecutionException("Failed to initialize ISubscription provider.");
 			}
@@ -147,7 +147,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 		/// <summary>
 		/// Test-only setter for injecting a mocked SubscriptionService.
 		/// </summary>
-		public void SetSubscriptionServiceForTest(ISubscription subscription)
+		public void SetSubscriptionServiceForTest(ISubscriptionService subscription)
 		{
 			SubscriptionService = subscription;
 		}

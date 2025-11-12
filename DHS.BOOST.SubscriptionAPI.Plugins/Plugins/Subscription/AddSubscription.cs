@@ -15,9 +15,9 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 	///   <item><c>message</c> (String): Contains a descriptive message about the operation result.</item>
 	/// </list>
 	/// </remarks>
-	public class AddSubscriber : SubscriptionBase
+	public class AddSubscription : SubscriptionBase
 	{
-		public AddSubscriber(string subscriptionConfigJson = null)
+		public AddSubscription(string subscriptionConfigJson = null)
 			: base(subscriptionConfigJson) { }
 
 		/// <summary>
@@ -34,7 +34,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 
 				TracingService.Trace("AddSubscriber: SubscriberId={0}, TopicId={1}", SubscriberId, TopicId);
 
-				success = SubscriptionService.AddSubscriber(SubscriberId, TopicId);
+				success = SubscriptionService.AddSubscription(SubscriberId, TopicId);
 
 				message = success
 					? $"Subscriber '{SubscriberId}' successfully added to topic '{TopicId}'."

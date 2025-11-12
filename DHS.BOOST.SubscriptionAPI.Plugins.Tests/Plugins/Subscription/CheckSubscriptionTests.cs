@@ -4,21 +4,18 @@ using Moq;
 namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 {
 	[TestClass]
-	public class CheckSubscriberTests : SubscriptionPluginTestBase
+	public class CheckSubscriptionTests : SubscriptionPluginTestBase
 	{
 		[TestMethod]
-		public void CheckSubscriber_ShouldSetOutputParameters_WhenSubscribed()
+		public void CheckSubscription_ShouldSetOutputParameters_WhenSubscribed()
 		{
 			// Arrange
-			SetupContactSubscription();
-			var plugin = new CheckSubscriber(SubscriptionConfigJson);
+			SetupUserSubscription();
+			var plugin = new CheckSubscription(SubscriptionConfigJson);
 
-			// Inject mock subscription service
-			var subscriptionMock = new Mock<ISubscription>();
-			subscriptionMock
-				.Setup(s => s.CheckSubscriber("user@example.com", "topic123"))
-				.Returns(true);
-
+			var subscriptionMock = new Mock<ISubscriptionService>();
+			subscriptionMock.Setup(s => s.CheckSubscription("user@example.com", "topic123"))
+							.Returns(true);
 			plugin.SetSubscriptionServiceForTest(subscriptionMock.Object);
 
 			// Act
@@ -30,18 +27,15 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		}
 
 		[TestMethod]
-		public void CheckSubscriber_ShouldSetOutputParameters_WhenNotSubscribed()
+		public void CheckSubscription_ShouldSetOutputParameters_WhenNotSubscribed()
 		{
 			// Arrange
-			SetupContactSubscription();
-			var plugin = new CheckSubscriber(SubscriptionConfigJson);
+			SetupUserSubscription();
+			var plugin = new CheckSubscription(SubscriptionConfigJson);
 
-			// Inject mock subscription service
-			var subscriptionMock = new Mock<ISubscription>();
-			subscriptionMock
-				.Setup(s => s.CheckSubscriber("user@example.com", "topic123"))
-				.Returns(false);
-
+			var subscriptionMock = new Mock<ISubscriptionService>();
+			subscriptionMock.Setup(s => s.CheckSubscription("user@example.com", "topic123"))
+							.Returns(false);
 			plugin.SetSubscriptionServiceForTest(subscriptionMock.Object);
 
 			// Act
@@ -53,17 +47,15 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		}
 
 		[TestMethod]
-		public void CheckSubscriber_ShouldCaptureException_WhenTargetMissing()
+		public void CheckSubscription_ShouldCaptureException_WhenTargetMissing()
 		{
 			// Arrange
-			var plugin = new CheckSubscriber(SubscriptionConfigJson);
+			var plugin = new CheckSubscription(SubscriptionConfigJson);
 
-			// Simulate missing Target parameter
 			Context.Object.InputParameters.Clear();
 			Context.Object.OutputParameters.Clear();
 
-			// Inject a dummy subscription service to avoid null reference
-			var subscriptionMock = new Mock<ISubscription>();
+			var subscriptionMock = new Mock<ISubscriptionService>();
 			plugin.SetSubscriptionServiceForTest(subscriptionMock.Object);
 
 			// Act
