@@ -27,15 +27,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 		/// Creates an <see cref="ISubscriptionService"/> implementation based on the specified configuration.
 		/// </summary>
 		/// <param name="jsonConfig">
-		/// A JSON configuration string describing the subscription provider and its connection details.
-		/// Example:
-		/// <code>
-		/// {
-		///   "providerType": "Granicus",
-		///   "apiUrl": "https://example.com",
-		///   "apiKey": "secret-key"
-		/// }
-		/// </code>
+		/// A JSON configuration string describing the provider and its connection details. <see cref="CustomApiPluginBase"/>
 		/// </param>
 		/// <returns>
 		/// A concrete implementation of <see cref="ISubscriptionService"/> corresponding to the specified provider.

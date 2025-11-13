@@ -3,7 +3,7 @@
 namespace DHS.BOOST.SubscriptionAPI.Plugins
 {
 	/// <summary>
-	/// Custom API plugin that subscribes a user to a topic.
+	/// Custom API plugin that subscribes a user to a product.
 	/// </summary>
 	/// <remarks>
 	/// <para>
@@ -15,10 +15,10 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 	///   <item><c>message</c> (String): Contains a descriptive message about the operation result.</item>
 	/// </list>
 	/// </remarks>
-	public class AddSubscription : SubscriptionBase
+	public class AddSubscription : SubscriptionPluginBase
 	{
-		public AddSubscription(string subscriptionConfigJson = null)
-			: base(subscriptionConfigJson) { }
+		public AddSubscription(string configJson = null)
+			: base(configJson) { }
 
 		/// <summary>
 		/// Executes the "Add Subscriber" custom action for the configured subscription provider.
@@ -32,13 +32,13 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 			{
 				base.Execute(serviceProvider);
 
-				TracingService.Trace("AddSubscriber: SubscriberId={0}, TopicId={1}", SubscriberId, TopicId);
+				TracingService.Trace("AddSubscriber: SubscriberId={0}, ProductId={1}", SubscriberId, ProductId);
 
-				success = SubscriptionService.AddSubscription(SubscriberId, TopicId);
+				success = SubscriptionService.AddSubscription(SubscriberId, ProductId);
 
 				message = success
-					? $"Subscriber '{SubscriberId}' successfully added to topic '{TopicId}'."
-					: $"Provider failed to add subscriber '{SubscriberId}' to topic '{TopicId}'.";
+					? $"Subscriber '{SubscriberId}' successfully added to product '{ProductId}'."
+					: $"Provider failed to add subscriber '{SubscriberId}' to product '{ProductId}'.";
 			}
 			catch (Exception ex)
 			{

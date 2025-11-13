@@ -3,7 +3,7 @@
 namespace DHS.BOOST.SubscriptionAPI.Plugins
 {
 	/// <summary>
-	/// Custom API plugin responsible for removing an existing subscriber from a specified topic.
+	/// Custom API plugin responsible for removing an existing subscriber from a specified product.
 	/// </summary>
 	/// <remarks>
 	/// <para>
@@ -11,18 +11,17 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 	/// and writes operation results to the following output parameters:
 	/// </para>
 	/// <list type="bullet">
-	///   <item><c>success</c> (Boolean): Indicates whether the subscriber was successfully removed from the topic.</item>
+	///   <item><c>success</c> (Boolean): Indicates whether the subscriber was successfully removed from the product.</item>
 	///   <item><c>message</c> (String): Contains a descriptive message about the operation result.</item>
 	/// </list>
 	/// </remarks>
-
-	public class RemoveSubscription : SubscriptionBase
+	public class RemoveSubscription : SubscriptionPluginBase
 	{
-		public RemoveSubscription(string subscriptionConfigJson = null)
-			: base(subscriptionConfigJson) { }
+		public RemoveSubscription(string configJson = null)
+			: base(configJson) { }
 
 		/// <summary>
-		/// Executes the removal of a subscriber from the specified topic.
+		/// Executes the removal of a subscriber from the specified product.
 		/// </summary>
 		public override void Execute(IServiceProvider serviceProvider)
 		{
@@ -33,13 +32,13 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 			{
 				base.Execute(serviceProvider);
 
-				TracingService.Trace("RemoveSubscriber: SubscriberId={0}, TopicId={1}", SubscriberId, TopicId);
+				TracingService.Trace("RemoveSubscriber: SubscriberId={0}, ProductId={1}", SubscriberId, ProductId);
 
-				success = SubscriptionService.RemoveSubscription(SubscriberId, TopicId);
+				success = SubscriptionService.RemoveSubscription(SubscriberId, ProductId);
 
 				message = success
-					? $"Subscriber '{SubscriberId}' has been successfully removed from topic '{TopicId}'."
-					: $"No active subscription found for subscriber '{SubscriberId}' in topic '{TopicId}'.";
+					? $"Subscriber '{SubscriberId}' has been successfully removed from product '{ProductId}'."
+					: $"No active subscription found for subscriber '{SubscriberId}' for product '{ProductId}'.";
 			}
 			catch (Exception ex)
 			{
