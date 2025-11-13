@@ -23,7 +23,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 
 			// Assert
 			Assert.IsTrue((bool)Context.Object.OutputParameters["isSubscribed"], "Expected isSubscribed = true");
-			StringAssert.Contains((string)Context.Object.OutputParameters["message"], "is subscribed to topic");
+			StringAssert.Contains((string)Context.Object.OutputParameters["message"], "is subscribed to product");
 		}
 
 		[TestMethod]
@@ -43,7 +43,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 
 			// Assert
 			Assert.IsFalse((bool)Context.Object.OutputParameters["isSubscribed"], "Expected isSubscribed = false");
-			StringAssert.Contains((string)Context.Object.OutputParameters["message"], "is not subscribed to topic");
+			StringAssert.Contains((string)Context.Object.OutputParameters["message"], "is not subscribed to product");
 		}
 
 		[TestMethod]

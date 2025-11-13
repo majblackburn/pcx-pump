@@ -2,17 +2,17 @@
 {
 	public class MockSubscriptionService : ISubscriptionService
 	{
-		public bool AddSubscription(string subscriberId, string topicId)
+		public bool AddSubscription(string subscriberId, string productId)
 		{
 			return true;
 		}
 
-		public bool RemoveSubscription(string subscriberId, string topicId)
+		public bool RemoveSubscription(string subscriberId, string productId)
 		{
 			return true;
 		}
 
-		public bool CheckSubscription(string subscriberId, string topicId)
+		public bool CheckSubscription(string subscriberId, string productId)
 		{
 			return true;
 		}

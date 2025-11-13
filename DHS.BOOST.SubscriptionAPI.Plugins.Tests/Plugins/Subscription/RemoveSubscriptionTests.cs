@@ -23,7 +23,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 
 			// Assert
 			Assert.IsTrue((bool)Context.Object.OutputParameters["success"], "Expected success = true");
-			StringAssert.Contains((string)Context.Object.OutputParameters["message"], "has been successfully removed from topic");
+			StringAssert.Contains((string)Context.Object.OutputParameters["message"], "has been successfully removed from product");
 		}
 
 		[TestMethod]

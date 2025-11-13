@@ -3,7 +3,7 @@
 namespace DHS.BOOST.SubscriptionAPI.Plugins
 {
 	/// <summary>
-	/// Custom API plugin responsible for verifying whether a subscriber is associated with a given topic.
+	/// Custom API plugin responsible for verifying whether a subscriber is associated with a given product.
 	/// </summary>
 	/// <remarks>
 	/// <para>
@@ -11,17 +11,17 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 	/// and writes operation results to the following output parameters:
 	/// </para>
 	/// <list type="bullet">
-	///   <item><c>isSubscribed</c> (Boolean): Indicates whether the subscriber is subscribed to the topic.</item>
+	///   <item><c>isSubscribed</c> (Boolean): Indicates whether the subscriber is subscribed to the product.</item>
 	///   <item><c>message</c> (String): Contains a descriptive message about the operation result.</item>
 	/// </list>
 	/// </remarks>
-	public class CheckSubscription : SubscriptionBase
+	public class CheckSubscription : SubscriptionPluginBase
 	{
-		public CheckSubscription(string subscriptionConfigJson = null)
-			: base(subscriptionConfigJson) { }
+		public CheckSubscription(string configJson = null)
+			: base(configJson) { }
 
 		/// <summary>
-		/// Executes the check operation to determine if a subscriber is currently subscribed to a topic.
+		/// Executes the check operation to determine if a subscriber is currently subscribed to a product.
 		/// </summary>
 		public override void Execute(IServiceProvider serviceProvider)
 		{	
@@ -32,13 +32,13 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 			{
 				base.Execute(serviceProvider);
 
-				TracingService.Trace("CheckSubscriber: SubscriberId={0}, TopicId={1}", SubscriberId, TopicId);
+				TracingService.Trace("CheckSubscriber: SubscriberId={0}, ProductId={1}", SubscriberId, ProductId);
 
-				isSubscribed = SubscriptionService.CheckSubscription(SubscriberId, TopicId);
+				isSubscribed = SubscriptionService.CheckSubscription(SubscriberId, ProductId);
 
 				message = isSubscribed
-					? $"Subscriber '{SubscriberId}' is subscribed to topic '{TopicId}'."
-					: $"Subscriber '{SubscriberId}' is not subscribed to topic '{TopicId}'.";
+					? $"Subscriber '{SubscriberId}' is subscribed to product '{ProductId}'."
+					: $"Subscriber '{SubscriberId}' is not subscribed to product '{ProductId}'.";
 			}
 			catch (Exception ex)
 			{
