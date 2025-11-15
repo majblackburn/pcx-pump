@@ -32,7 +32,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 			{
 				base.Execute(serviceProvider);
 
-				TracingService.Trace("CheckProduct: ProductId={0}, ProductName={1}", ProductId, ProductName);
+				TracingService.Trace("[CheckProduct] ProductId={0}, ProductName={1}", ProductId, ProductName);
 
 				doesExist = ProductService.CheckProduct(ProductId);
 
@@ -43,13 +43,13 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 			catch (Exception ex)
 			{
 				message = $"Error checking product: {ex.Message}";
-				TracingService.Trace("Product exception: {0}", ex);
+				TracingService.Trace("[CheckProduct] Exception: {0}", ex);
 			}
 			finally
 			{
 				Context.OutputParameters["doesExist"] = doesExist;
 				Context.OutputParameters["message"] = message;
-				TracingService.Trace("CheckProduct completed: doesExist={0}, message={1}", doesExist, message);
+				TracingService.Trace("[CheckProduct] Completed: doesExist={0}, message={1}", doesExist, message);
 			}
 		}
 	}

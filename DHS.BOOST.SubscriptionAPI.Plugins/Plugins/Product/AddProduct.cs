@@ -32,7 +32,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 			{
 				base.Execute(serviceProvider);
 
-				TracingService.Trace("AddProduct: {ProductId={0}, ProductName={1}", ProductId, ProductName);
+				TracingService.Trace("[AddProduct] ProductId={0}, ProductName={1}", ProductId, ProductName);
 
 				success = ProductService.AddProduct(ProductId);
 
@@ -43,13 +43,13 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 			catch (Exception ex)
 			{
 				message = $"Error adding product: {ex.Message}";
-				TracingService.Trace("AddProduct exception: {0}", ex);
+				TracingService.Trace("[AddProduct] Exception: {0}", ex);
 			}
 			finally
 			{
 				Context.OutputParameters["success"] = success;
 				Context.OutputParameters["message"] = message;
-				TracingService.Trace("AddProduct completed: success={0}, message={1}", success, message);
+				TracingService.Trace("[AddProduct] Completed: success={0}, message={1}", success, message);
 			}
 		}
 	}

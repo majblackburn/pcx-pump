@@ -20,6 +20,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 
 			if (!string.IsNullOrEmpty(fullname))
 			{
+				product["boost_name"] = fullname;
 				product["boost_fullname"] = fullname;
 				product["boost_abbreviation"] = "TP";
 			}

@@ -32,7 +32,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 			{
 				base.Execute(serviceProvider);
 
-				TracingService.Trace("RemoveSubscriber: SubscriberId={0}, ProductId={1}", SubscriberId, ProductId);
+				TracingService.Trace("[RemoveSubscription] SubscriberId={0}, ProductId={1}", SubscriberId, ProductId);
 
 				success = SubscriptionService.RemoveSubscription(SubscriberId, ProductId);
 
@@ -43,13 +43,13 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 			catch (Exception ex)
 			{
 				message = $"Error removing subscriber: {ex.Message}";
-				TracingService.Trace("RemoveSubscriber exception: {0}", ex);
+				TracingService.Trace("[RemoveSubscription] Exception: {0}", ex);
 			}
 			finally
 			{
 				Context.OutputParameters["success"] = success;
 				Context.OutputParameters["message"] = message;
-				TracingService.Trace("RemoveSubscriber completed: success={0}, message={1}", success, message);
+				TracingService.Trace("[RemoveSubscription] Completed: success={0}, message={1}", success, message);
 			}
 		}
 	}
