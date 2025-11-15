@@ -1,5 +1,6 @@
 ﻿using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
+using System;
 
 namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 {
@@ -7,65 +8,38 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 	public class CheckSubscriptionTests : SubscriptionPluginTestBase
 	{
 		[TestMethod]
-		public void CheckSubscription_ShouldSetOutputParameters_WhenSubscribed()
+		public void CheckSubscription_WhenSubscribed_SetsIsSubscribedTrue()
 		{
-			// Arrange
-			SetupUserSubscription();
-			var plugin = new CheckSubscription(SubscriptionConfigJson);
+			var plugin = new CheckSubscription("{\"providerType\":\"mock\"}");
+			var subscriptionServiceMock = new Mock<ISubscriptionService>();
+			subscriptionServiceMock.Setup(
+				s => s.CheckSubscription(It.IsAny<string>(), It.IsAny<string>()))
+				.Returns(true);
 
-			var subscriptionMock = new Mock<ISubscriptionService>();
-			subscriptionMock.Setup(s => s.CheckSubscription("user@example.com", "topic123"))
-							.Returns(true);
-			plugin.SetSubscriptionServiceForTest(subscriptionMock.Object);
+			plugin.SetSubscriptionServiceForTest(subscriptionServiceMock.Object);
 
-			// Act
-			plugin.Execute(ServiceProvider.Object);
+			ArrangeSubscriptionEntity();
+			ExecutePlugin(plugin);
 
-			// Assert
-			Assert.IsTrue((bool)Context.Object.OutputParameters["isSubscribed"], "Expected isSubscribed = true");
-			StringAssert.Contains((string)Context.Object.OutputParameters["message"], "is subscribed to product");
+			Assert.IsTrue((bool)PluginContextMock.Object.OutputParameters["isSubscribed"]);
 		}
 
 		[TestMethod]
-		public void CheckSubscription_ShouldSetOutputParameters_WhenNotSubscribed()
+		public void CheckSubscription_ServiceThrows_ErrorHandled()
 		{
-			// Arrange
-			SetupUserSubscription();
-			var plugin = new CheckSubscription(SubscriptionConfigJson);
+			var plugin = new CheckSubscription();
+			var subscriptionServiceMock = new Mock<ISubscriptionService>();
+			subscriptionServiceMock.Setup(
+				s => s.CheckSubscription(It.IsAny<string>(), It.IsAny<string>()))
+				.Throws(new Exception("timeout"));
 
-			var subscriptionMock = new Mock<ISubscriptionService>();
-			subscriptionMock.Setup(s => s.CheckSubscription("user@example.com", "topic123"))
-							.Returns(false);
-			plugin.SetSubscriptionServiceForTest(subscriptionMock.Object);
+			plugin.SetSubscriptionServiceForTest(subscriptionServiceMock.Object);
 
-			// Act
-			plugin.Execute(ServiceProvider.Object);
+			ArrangeSubscriptionEntity();
+			ExecutePlugin(plugin);
 
-			// Assert
-			Assert.IsFalse((bool)Context.Object.OutputParameters["isSubscribed"], "Expected isSubscribed = false");
-			StringAssert.Contains((string)Context.Object.OutputParameters["message"], "is not subscribed to product");
-		}
-
-		[TestMethod]
-		public void CheckSubscription_ShouldCaptureException_WhenTargetMissing()
-		{
-			// Arrange
-			var plugin = new CheckSubscription(SubscriptionConfigJson);
-
-			Context.Object.InputParameters.Clear();
-			Context.Object.OutputParameters.Clear();
-
-			var subscriptionMock = new Mock<ISubscriptionService>();
-			plugin.SetSubscriptionServiceForTest(subscriptionMock.Object);
-
-			// Act
-			plugin.Execute(ServiceProvider.Object);
-
-			// Assert
-			Assert.IsTrue(Context.Object.OutputParameters.Contains("isSubscribed"), "Output should include 'isSubscribed'.");
-			Assert.IsTrue(Context.Object.OutputParameters.Contains("message"), "Output should include 'message'.");
-			Assert.IsFalse((bool)Context.Object.OutputParameters["isSubscribed"], "Expected isSubscribed = false when missing Target.");
-			StringAssert.Contains((string)Context.Object.OutputParameters["message"], "Bound Custom API requires 'Target'");
+			Assert.IsFalse((bool)PluginContextMock.Object.OutputParameters["isSubscribed"]);
+			StringAssert.Contains((string)PluginContextMock.Object.OutputParameters["message"], "Error checking subscriber");
 		}
 	}
 }

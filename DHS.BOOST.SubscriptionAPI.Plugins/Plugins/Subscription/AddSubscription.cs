@@ -17,8 +17,8 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 	/// </remarks>
 	public class AddSubscription : SubscriptionPluginBase
 	{
-		public AddSubscription(string configJson = null)
-			: base(configJson) { }
+		public AddSubscription(string jsonConfig = null)
+			: base(jsonConfig) { }
 
 		/// <summary>
 		/// Executes the "Add Subscriber" custom action for the configured subscription provider.

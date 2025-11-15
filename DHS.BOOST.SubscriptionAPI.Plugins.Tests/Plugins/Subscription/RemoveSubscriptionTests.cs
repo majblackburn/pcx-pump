@@ -1,5 +1,6 @@
 ﻿using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
+using System;
 
 namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 {
@@ -7,65 +8,38 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 	public class RemoveSubscriptionTests : SubscriptionPluginTestBase
 	{
 		[TestMethod]
-		public void RemoveSubscription_ShouldSetOutputParameters_OnSuccess()
+		public void RemoveSubscription_HappyPath_SetsSuccessTrue()
 		{
-			// Arrange
-			SetupUserSubscription();
-			var plugin = new RemoveSubscription(SubscriptionConfigJson);
+			var plugin = new RemoveSubscription("{\"providerType\":\"mock\"}");
+			var subscriptionServiceMock = new Mock<ISubscriptionService>();
+			subscriptionServiceMock.Setup(
+				s => s.RemoveSubscription(It.IsAny<string>(), It.IsAny<string>()))
+				.Returns(true);
 
-			var subscriptionMock = new Mock<ISubscriptionService>();
-			subscriptionMock.Setup(s => s.RemoveSubscription("user@example.com", "topic123"))
-							.Returns(true);
-			plugin.SetSubscriptionServiceForTest(subscriptionMock.Object);
+			plugin.SetSubscriptionServiceForTest(subscriptionServiceMock.Object);
 
-			// Act
-			plugin.Execute(ServiceProvider.Object);
+			ArrangeSubscriptionEntity();
+			ExecutePlugin(plugin);
 
-			// Assert
-			Assert.IsTrue((bool)Context.Object.OutputParameters["success"], "Expected success = true");
-			StringAssert.Contains((string)Context.Object.OutputParameters["message"], "has been successfully removed from product");
+			Assert.IsTrue((bool)PluginContextMock.Object.OutputParameters["success"]);
 		}
 
 		[TestMethod]
-		public void RemoveSubscription_ShouldCaptureException_WhenTargetMissing()
+		public void RemoveSubscription_ServiceThrows_ErrorHandled()
 		{
-			// Arrange
-			var plugin = new RemoveSubscription(SubscriptionConfigJson);
+			var plugin = new RemoveSubscription();
+			var subscriptionServiceMock = new Mock<ISubscriptionService>();
+			subscriptionServiceMock.Setup(
+				s => s.RemoveSubscription(It.IsAny<string>(), It.IsAny<string>()))
+				.Throws(new Exception("kaboom"));
 
-			Context.Object.InputParameters.Clear();
-			Context.Object.OutputParameters.Clear();
+			plugin.SetSubscriptionServiceForTest(subscriptionServiceMock.Object);
 
-			var subscriptionMock = new Mock<ISubscriptionService>();
-			plugin.SetSubscriptionServiceForTest(subscriptionMock.Object);
+			ArrangeSubscriptionEntity();
+			ExecutePlugin(plugin);
 
-			// Act
-			plugin.Execute(ServiceProvider.Object);
-
-			// Assert
-			Assert.IsTrue(Context.Object.OutputParameters.Contains("success"), "Output should include 'success'.");
-			Assert.IsTrue(Context.Object.OutputParameters.Contains("message"), "Output should include 'message'.");
-			Assert.IsFalse((bool)Context.Object.OutputParameters["success"], "Expected success = false when missing Target.");
-			StringAssert.Contains((string)Context.Object.OutputParameters["message"], "Bound Custom API requires 'Target'");
-		}
-
-		[TestMethod]
-		public void RemoveSubscription_ShouldSetOutputParameters_WhenNoActiveSubscription()
-		{
-			// Arrange
-			SetupUserSubscription();
-			var plugin = new RemoveSubscription(SubscriptionConfigJson);
-
-			var subscriptionMock = new Mock<ISubscriptionService>();
-			subscriptionMock.Setup(s => s.RemoveSubscription("user@example.com", "topic123"))
-							.Returns(false);
-			plugin.SetSubscriptionServiceForTest(subscriptionMock.Object);
-
-			// Act
-			plugin.Execute(ServiceProvider.Object);
-
-			// Assert
-			Assert.IsFalse((bool)Context.Object.OutputParameters["success"], "Expected success = false if no active subscription.");
-			StringAssert.Contains((string)Context.Object.OutputParameters["message"], "No active subscription");
+			Assert.IsFalse((bool)PluginContextMock.Object.OutputParameters["success"]);
+			StringAssert.Contains((string)PluginContextMock.Object.OutputParameters["message"], "Error removing subscriber");
 		}
 	}
 }

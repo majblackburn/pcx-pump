@@ -6,7 +6,7 @@ using System;
 namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 {
 	[TestClass]
-	public class SubscriptionFactoryTests
+	public class SubscriptionServiceFactoryTests
 	{
 		private Mock<IOrganizationService> _orgService;
 
@@ -20,10 +20,8 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		[ExpectedException(typeof(ArgumentException))]
 		public void Create_ShouldThrow_WhenConfigIsNull()
 		{
-			// Arrange
 			var factory = new SubscriptionServiceFactory(_orgService.Object);
 
-			// Act
 			factory.Create(null);
 		}
 
@@ -31,29 +29,27 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		[ExpectedException(typeof(ArgumentException))]
 		public void Create_ShouldThrow_WhenConfigIsEmpty()
 		{
-			// Arrange
 			var factory = new SubscriptionServiceFactory(_orgService.Object);
 
-			// Act
 			factory.Create(string.Empty);
 		}
 
 		[TestMethod]
 		public void Create_ShouldReturnGranicusSubscription_WhenValidConfigProvided()
 		{
-			// Arrange
-			string config = @"{
-				""providerType"": ""Granicus"",
-				""apiUrl"": ""https://api.example.com"",
-				""apiKey"": ""secret-key""
+			var config = @"
+			{
+				""providerType"": ""granicus"",
+				""apiUrl"": ""http://example.com"",
+				""accountCode"": ""AC123"",
+				""username"": ""sa123"",
+				""password"": ""password123""
 			}";
 
 			var factory = new SubscriptionServiceFactory(_orgService.Object);
 
-			// Act
 			var service = factory.Create(config);
 
-			// Assert
 			Assert.IsNotNull(service);
 			Assert.IsInstanceOfType(service, typeof(Granicus.GranicusSubscriptionService));
 		}
@@ -61,19 +57,15 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		[TestMethod]
 		public void Create_ShouldReturnMockSubscription_WhenProviderIsUnknown()
 		{
-			// Arrange
-			string config = @"{
-				""providerType"": ""Mock"",
-				""apiUrl"": ""https://somewhere.com"",
-				""apiKey"": ""irrelevant""
+			var config = @"
+			{
+				""providerType"": ""unknown""
 			}";
 
 			var factory = new SubscriptionServiceFactory(_orgService.Object);
 
-			// Act
 			var service = factory.Create(config);
 
-			// Assert
 			Assert.IsNotNull(service);
 			Assert.IsInstanceOfType(service, typeof(Mock.MockSubscriptionService));
 		}
@@ -93,40 +85,51 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		public void Create_ShouldThrow_WhenProviderTypeMissing()
 		{
 			var factory = new SubscriptionServiceFactory(_orgService.Object);
-			string json = @"{""apiUrl"":""https://example.com"",""apiKey"":""secret""}";
+			var config = @"
+			{
+				//""providerType"": ""granicus"",
+				""apiUrl"": ""http://example.com"",
+				""accountCode"": ""AC123"",
+				""username"": ""sa123"",
+				""password"": ""password123""
+			}";
 
-			factory.Create(json);
+			factory.Create(config);
 		}
 
 		[TestMethod]
 		[ExpectedException(typeof(ArgumentException))]
 		public void Create_ShouldThrow_WhenGranicusApiUrlMissing()
 		{
-			// Arrange
-			string config = @"{
-				""providerType"": ""Granicus"",
-				""apiKey"": ""secret-key""
+			var config = @"
+			{
+				""providerType"": ""granicus"", 
+				//""apiUrl"": ""http://example.com"",
+				""accountCode"": ""AC123"",
+				""username"": ""sa123"",
+				""password"": ""password123""
 			}";
 
 			var factory = new SubscriptionServiceFactory(_orgService.Object);
 
-			// Act
 			factory.Create(config);
 		}
 
 		[TestMethod]
 		[ExpectedException(typeof(ArgumentException))]
-		public void Create_ShouldThrow_WhenGranicusApiKeyMissing()
+		public void Create_ShouldThrow_WhenGranicusAccountCodeMissing()
 		{
-			// Arrange
-			string config = @"{
-				""providerType"": ""Granicus"",
-				""apiUrl"": ""https://api.example.com""
+			var config = @"
+			{
+				""providerType"": ""granicus"", 
+				""apiUrl"": ""http://example.com"",
+				//""accountCode"": ""AC123"",
+				""username"": ""sa123"",
+				""password"": ""password123""
 			}";
 
 			var factory = new SubscriptionServiceFactory(_orgService.Object);
 
-			// Act
 			factory.Create(config);
 		}
 	}

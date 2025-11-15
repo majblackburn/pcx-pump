@@ -6,38 +6,19 @@ using System.Linq;
 namespace DHS.BOOST.SubscriptionAPI.Plugins
 {
 	/// <summary>
-	/// Provides a common base for subscription-related Custom API plugins.
-	/// Handles core initialization, entity resolution, and subscription context setup for derived classes.
+	/// Base for subscription-related Custom API plugins.
+	/// Initializes SubscriptionService and resolves Subscriber + Product details.
 	/// </summary>
-	/// <remarks>
-	/// This base class:
-	/// - Initializes plugin context, tracing, and organization services.
-	/// - Creates an <see cref="ISubscriptionService"/> provider via <see cref="SubscriptionServiceFactory"/>.
-	/// - Validates and retrieves the target <c>boost_subscription</c> record,
-	///   resolving the associated product (<see cref="ProductId"/>) and subscriber email (<see cref="SubscriberId"/>).
-	/// Derived plugins should call <see cref="Execute(IServiceProvider)"/> on the base
-	/// and use the resolved data to perform provider-specific actions (e.g., add, remove, or verify subscriptions).
-	/// </remarks>
 	public abstract class SubscriptionPluginBase : CustomApiPluginBase
 	{
 		protected ISubscriptionService SubscriptionService { get; private set; }
 		protected string SubscriberId { get; private set; }
 		protected string ProductId { get; private set; }
+		protected string ProductName { get; private set; }
 
-		protected SubscriptionPluginBase(string configJson = null)
-		{
-			base.Config = configJson;
-		}
+		protected SubscriptionPluginBase(string jsonConfig = null)
+			: base(jsonConfig) { }
 
-		/// <summary>
-		/// Executes the core setup for subscription-related Custom API plugins.
-		/// </summary>
-		/// <remarks>
-		/// Initializes services, constructs the subscription provider,
-		/// validates the target entity, and retrieves subscriber and product details.
-		/// Derived plugins should call <c>base.Execute(serviceProvider)</c> before running their own logic.
-		/// Throws <see cref="InvalidPluginExecutionException"/> if any required data is missing.
-		/// </remarks>
 		public override void Execute(IServiceProvider serviceProvider)
 		{
 			base.Execute(serviceProvider);
@@ -46,12 +27,13 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 			if (SubscriptionService == null)
 			{
 				var factory = new SubscriptionServiceFactory(Service);
-				SubscriptionService = factory.Create(base.Config)
-					?? throw new InvalidPluginExecutionException("Failed to initialize ISubscriptionService provider.");
+				SubscriptionService = factory.Create(Config)
+					?? throw new InvalidPluginExecutionException("Subscription service provider could not be created.");
 			}
-			TracingService.Trace($"Subscription Service Provider: {SubscriptionService.GetType()}");
 
-			RetrieveSubscriptionRecord(base.TargetRef);
+			TracingService.Trace($"[SubscriptionPluginBase] Provider: {SubscriptionService.GetType().Name}");
+
+			RetrieveSubscriptionRecord(TargetRef);
 		}
 
 		/// <summary>
@@ -60,6 +42,11 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 		/// <exception cref="InvalidPluginExecutionException"></exception>
 		private void RetrieveSubscriptionRecord(EntityReference targetRef)
 		{
+			if (targetRef == null)
+				throw new InvalidPluginExecutionException("Subscription Target reference is null.");
+
+			TracingService.Trace("[SubscriptionPluginBase] Retrieving subscription record...");
+
 			var query = new QueryExpression(targetRef.LogicalName)
 			{
 				ColumnSet = new ColumnSet("boost_emailaddressid", "boost_productid"),
@@ -72,48 +59,37 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 				}
 			};
 
-			// Expand related boost_emailaddress (left outer join)
 			var emailLink = query.AddLink("boost_emailaddress", "boost_emailaddressid", "boost_emailaddressid", JoinOperator.LeftOuter);
-			emailLink.Columns = new ColumnSet("boost_name", "boost_emailaddress");
+			emailLink.Columns = new ColumnSet("boost_emailaddress");
 			emailLink.EntityAlias = "email";
 
-			// Expand related boost_product (left outer join)
 			var productLink = query.AddLink("boost_product", "boost_productid", "boost_productid", JoinOperator.LeftOuter);
 			productLink.Columns = new ColumnSet("boost_name");
 			productLink.EntityAlias = "product";
 
-			TracingService.Trace($"Executing subscription query.");
+			var subscription = Service.RetrieveMultiple(query)?.Entities.FirstOrDefault();
+			if (subscription == null)
+				throw new InvalidPluginExecutionException("Subscription record not found.");
 
-			var subscription = Service.RetrieveMultiple(query).Entities.FirstOrDefault()
-				?? throw new InvalidPluginExecutionException("Unable to retrieve subscription record.");
-
-			// Extract subscriber's email address
-			var subscriberEmailRef = subscription.GetAttributeValue<EntityReference>("boost_emailaddressid");
+			// Subscriber email
 			SubscriberId = subscription.GetAttributeValue<AliasedValue>("email.boost_emailaddress")?.Value as string;
-
 			if (string.IsNullOrWhiteSpace(SubscriberId))
-				throw new InvalidPluginExecutionException($"No email address found for the subscriber.");
+				throw new InvalidPluginExecutionException("Subscriber email address not found.");
 
-			TracingService.Trace($"SubscriberId: {subscriberEmailRef?.Id}, Email Address: {SubscriberId}");
+			ProductId = subscription.GetAttributeValue<EntityReference>("boost_productid")?.Id.ToString();
+			ProductName = subscription.GetAttributeValue<AliasedValue>("product.boost_name")?.Value as string;
+			if (string.IsNullOrWhiteSpace(ProductName))
+				throw new InvalidPluginExecutionException("Product name not found.");
 
-			// Extract product name
-			var productRef = subscription.GetAttributeValue<EntityReference>("boost_productid");
-			ProductId = subscription.GetAttributeValue<AliasedValue>("product.boost_name")?.Value as string;
-
-			if (string.IsNullOrWhiteSpace(ProductId))
-				throw new InvalidPluginExecutionException($"No product name found.");
-
-			TracingService.Trace($"ProductId: {productRef?.Id}, Product Name: {ProductId}");
+			TracingService.Trace($"[SubscriptionPluginBase] SubscriberId={SubscriberId}, ProductId={ProductId}, ProductName={ProductName}");
 		}
 
 #if DEBUG
 		/// <summary>
 		/// Test-only setter for injecting a mocked SubscriptionService.
 		/// </summary>
-		public void SetSubscriptionServiceForTest(ISubscriptionService subscription)
-		{
-			SubscriptionService = subscription;
-		}
+		public void SetSubscriptionServiceForTest(ISubscriptionService mock)
+			=> SubscriptionService = mock;
 #endif
 
 	}

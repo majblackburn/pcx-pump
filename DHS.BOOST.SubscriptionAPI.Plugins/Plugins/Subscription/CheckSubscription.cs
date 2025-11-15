@@ -17,8 +17,8 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 	/// </remarks>
 	public class CheckSubscription : SubscriptionPluginBase
 	{
-		public CheckSubscription(string configJson = null)
-			: base(configJson) { }
+		public CheckSubscription(string jsonConfig = null)
+			: base(jsonConfig) { }
 
 		/// <summary>
 		/// Executes the check operation to determine if a subscriber is currently subscribed to a product.
