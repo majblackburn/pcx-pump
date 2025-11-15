@@ -1,16 +1,18 @@
 ﻿
+using System.Net.Http;
+
 namespace DHS.BOOST.SubscriptionAPI.Granicus
 {
-	public class GranicusSubscriptionService : ISubscriptionService
+	public class GranicusSubscriptionService : GranicusServiceBase, ISubscriptionService
 	{
-		private readonly string _apiBaseUrl;
-		private readonly string _apiKey;
-
-		public GranicusSubscriptionService(string apiBaseUrl, string apiKey)
-		{
-			_apiBaseUrl = apiBaseUrl;
-			_apiKey = apiKey;
-		}
+		public GranicusSubscriptionService(
+			string baseUrl, 
+			string accountCode, 
+			string username, 
+			string password,
+			bool ignoreSslErrors, 
+			HttpClient httpClient)
+			: base(baseUrl, accountCode, username, password, ignoreSslErrors, httpClient) { }
 
 		public bool AddSubscription(string subscriberId, string productId)
 		{

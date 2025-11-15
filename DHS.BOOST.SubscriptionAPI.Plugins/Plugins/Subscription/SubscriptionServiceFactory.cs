@@ -1,70 +1,41 @@
-﻿using DHS.BOOST.SubscriptionAPI.Plugins;
-using Microsoft.Xrm.Sdk;
+﻿using Microsoft.Xrm.Sdk;
 using System;
-using System.Text.Json;
 
 namespace DHS.BOOST.SubscriptionAPI.Plugins
 {
 	/// <summary>
-	/// Factory class responsible for creating concrete <see cref="ISubscriptionService"/> instances
-	/// based on configuration provided as a JSON string.
+	/// Factory class responsible for creating concrete <see cref="ISubscriptionService"/> implementations
+	/// using provider information supplied in a JSON configuration string.  
+	/// Supports Granicus and falls back to a mock provider if the type is unknown.
 	/// </summary>
-	public class SubscriptionServiceFactory
+	/// <remarks>
+	/// Common configuration parsing and validation is inherited from
+	/// <see cref="ProviderServiceFactoryBase{TService}"/>, while this class provides the
+	/// provider-specific construction logic.
+	/// </remarks>
+	public class SubscriptionServiceFactory : ProviderServiceFactoryBase<ISubscriptionService>
 	{
-		private readonly IOrganizationService _organizationService;
+		public SubscriptionServiceFactory(IOrganizationService orgService)
+			: base(orgService) { }
 
-		/// <summary>
-		/// Initializes a new instance of the <see cref="SubscriptionServiceFactory"/> class.
-		/// </summary>
-		/// <param name="organizationService">Dynamics 365 organization service used for CRM operations.</param>
-		/// <exception cref="ArgumentNullException">Thrown when <paramref name="organizationService"/> is null.</exception>
-		public SubscriptionServiceFactory(IOrganizationService organizationService)
+		protected override ISubscriptionService CreateFromConfig(ProviderConfig settings)
 		{
-			_organizationService = organizationService ?? throw new ArgumentNullException(nameof(organizationService));
-		}
-
-		/// <summary>
-		/// Creates an <see cref="ISubscriptionService"/> implementation based on the specified configuration.
-		/// </summary>
-		/// <param name="jsonConfig">
-		/// A JSON configuration string describing the provider and its connection details. <see cref="CustomApiPluginBase"/>
-		/// </param>
-		/// <returns>
-		/// A concrete implementation of <see cref="ISubscriptionService"/> corresponding to the specified provider.
-		/// Defaults to <see cref="MockSubscription"/> if the provider type is unknown.
-		/// </returns>
-		/// <exception cref="ArgumentException">Thrown when <paramref name="jsonConfig"/> is invalid or missing required fields.</exception>
-		public ISubscriptionService Create(string jsonConfig)
-		{
-			if (string.IsNullOrWhiteSpace(jsonConfig))
-				throw new ArgumentException("Configuration string cannot be null or empty.", nameof(jsonConfig));
-
-			ProviderConfig settings;
-
-			try
-			{
-				settings = JsonSerializer.Deserialize<ProviderConfig>(jsonConfig);
-			}
-			catch (JsonException ex)
-			{
-				throw new ArgumentException("Invalid JSON configuration format.", ex);
-			}
-
-			if (settings == null || string.IsNullOrWhiteSpace(settings.ProviderType))
-				throw new ArgumentException("ProviderType must be specified in configuration.");
-
 			switch (settings.ProviderType.ToLowerInvariant())
 			{
 				case "granicus":
-					var apiUrl = settings.ApiUrl?.Trim();
-					var apiKey = settings.ApiKey?.Trim();
-
-					if (string.IsNullOrWhiteSpace(apiUrl))
+					if (string.IsNullOrWhiteSpace(settings.ApiUrl))
 						throw new ArgumentException("ApiUrl must be set for Granicus provider.");
-					if (string.IsNullOrWhiteSpace(apiKey))
-						throw new ArgumentException("ApiKey must be set for Granicus provider.");
 
-					return new Granicus.GranicusSubscriptionService(apiUrl, apiKey);
+					if (string.IsNullOrWhiteSpace(settings.AccountCode))
+						throw new ArgumentException("AccountCode must be set for Granicus provider.");
+
+					return new Granicus.GranicusSubscriptionService(
+						settings.ApiUrl,
+						settings.AccountCode,
+						settings.Username,
+						settings.Password,
+						settings.IgnoreSslErrors,
+						null);
 
 				default:
 					return new Mock.MockSubscriptionService();

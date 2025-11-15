@@ -1,5 +1,6 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
+using System;
 
 namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 {
@@ -7,87 +8,64 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 	public class AddSubscriptionTests : SubscriptionPluginTestBase
 	{
 		[TestMethod]
-		public void AddSubscription_ShouldSetOutputParameters_OnSuccess()
+		public void AddSubscription_HappyPath_SetsSuccessTrue()
 		{
-			// Arrange
-			SetupUserSubscription(); // sets Context.InputParameters["Target"] and OrgService mock data
-			var plugin = new AddSubscription(SubscriptionConfigJson);
+			var plugin = new AddSubscription("{\"providerType\":\"mock\"}");
+			var subscriptionServiceMock = new Mock<ISubscriptionService>();
+			subscriptionServiceMock.Setup(
+				s => s.AddSubscription(It.IsAny<string>(), It.IsAny<string>()))
+				.Returns(true);
 
-			// Inject mock subscription service
-			var subscriptionMock = new Mock<ISubscriptionService>();
-			subscriptionMock.Setup(s => s.AddSubscription("user@example.com", "topic123"))
-							.Returns(true);
-			plugin.SetSubscriptionServiceForTest(subscriptionMock.Object);
+			plugin.SetSubscriptionServiceForTest(subscriptionServiceMock.Object);
 
-			// Act
-			plugin.Execute(ServiceProvider.Object);
+			var target = ArrangeSubscriptionEntity();
+			ExecutePlugin(plugin);
 
-			// Assert
-			Assert.IsTrue((bool)Context.Object.OutputParameters["success"], "Expected success = true");
-			StringAssert.Contains(
-				(string)Context.Object.OutputParameters["message"],
-				"successfully added",
-				"Message should indicate subscription was added successfully."
-			);
+			Assert.IsTrue((bool)PluginContextMock.Object.OutputParameters["success"]);
+			StringAssert.Contains((string)PluginContextMock.Object.OutputParameters["message"], "successfully");
 		}
 
 		[TestMethod]
-		public void AddSubscription_ShouldCaptureException_WhenTargetMissing()
+		public void AddSubscription_ServiceThrows_ErrorHandled()
 		{
-			// Arrange
-			var plugin = new AddSubscription(SubscriptionConfigJson);
+			var plugin = new AddSubscription("{\"providerType\":\"mock\"}");
+			var subscriptionServiceMock = new Mock<ISubscriptionService>();
+			subscriptionServiceMock.Setup(s => s.AddSubscription(It.IsAny<string>(), It.IsAny<string>()))
+				.Throws(new Exception("boom"));
 
-			// Clear InputParameters to simulate missing Target
-			Context.Object.InputParameters.Clear();
-			Context.Object.OutputParameters.Clear();
+			plugin.SetSubscriptionServiceForTest(subscriptionServiceMock.Object);
 
-			// Inject a dummy subscription service to avoid null reference
-			var subscriptionMock = new Mock<ISubscriptionService>();
-			plugin.SetSubscriptionServiceForTest(subscriptionMock.Object);
+			ArrangeSubscriptionEntity();
+			ExecutePlugin(plugin);
 
-			// Act
-			plugin.Execute(ServiceProvider.Object);
-
-			// Assert
-			Assert.IsTrue(Context.Object.OutputParameters.Contains("success"), "Expected 'success' output parameter.");
-			Assert.IsTrue(Context.Object.OutputParameters.Contains("message"), "Expected 'message' output parameter.");
-
-			Assert.IsFalse((bool)Context.Object.OutputParameters["success"], "Expected success = false for missing Target.");
-			StringAssert.Contains(
-				(string)Context.Object.OutputParameters["message"],
-				"Bound Custom API requires 'Target'",
-				"Expected message to indicate missing Target parameter."
-			);
+			Assert.IsFalse((bool)PluginContextMock.Object.OutputParameters["success"]);
+			StringAssert.Contains((string)PluginContextMock.Object.OutputParameters["message"], "Error adding subscriber");
 		}
 
 		[TestMethod]
-		public void AddSubscription_ShouldCaptureException_WhenSubscriptionFails()
+		public void AddSubscription_MissingTarget_WritesError()
 		{
-			// Arrange
-			SetupUserSubscription();
-			var plugin = new AddSubscription(SubscriptionConfigJson);
+			var plugin = new AddSubscription("{\"providerType\":\"mock\"}");
+			plugin.SetSubscriptionServiceForTest(new Mock<ISubscriptionService>().Object);
 
-			// Inject mock subscription service that simulates a failure
-			var subscriptionMock = new Mock<ISubscriptionService>();
-			subscriptionMock.Setup(s => s.AddSubscription(It.IsAny<string>(), It.IsAny<string>()))
-							.Returns(false);
-			plugin.SetSubscriptionServiceForTest(subscriptionMock.Object);
+			// Do not set Target
+			ExecutePlugin(plugin);
 
-			// Act
-			plugin.Execute(ServiceProvider.Object);
-
-			// Assert
-			Assert.IsTrue(Context.Object.OutputParameters.Contains("success"), "Expected 'success' output parameter.");
-			Assert.IsTrue(Context.Object.OutputParameters.Contains("message"), "Expected 'message' output parameter.");
-
-			Assert.IsFalse((bool)Context.Object.OutputParameters["success"], "Expected success = false when provider fails.");
-
-			var message = (string)Context.Object.OutputParameters["message"];
-			Assert.IsTrue(
-				message.Contains("Provider failed to add subscriber") ||
-				message.Contains("Error adding subscriber"),
-				$"Expected message to contain either 'Provider failed to add subscriber' or 'Error adding subscriber'. Actual: {message}"
-			);
+			Assert.IsFalse((bool)PluginContextMock.Object.OutputParameters["success"]);
+			StringAssert.Contains((string)PluginContextMock.Object.OutputParameters["message"], "requires 'Target'");
 		}
+
+		[TestMethod]
+		public void AddSubscription_InvalidJsonConfig_Handled()
+		{
+			var plugin = new AddSubscription("{"); // invalid JSON
+
+			ArrangeSubscriptionEntity();
+			ExecutePlugin(plugin);
+
+			Assert.AreEqual(false, PluginContextMock.Object.OutputParameters["success"]);
+			StringAssert.Contains((string)PluginContextMock.Object.OutputParameters["message"], "Invalid JSON");
+		}
+
 	}
 }

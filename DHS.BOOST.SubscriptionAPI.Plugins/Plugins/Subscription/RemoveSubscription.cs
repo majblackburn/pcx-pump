@@ -17,8 +17,8 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 	/// </remarks>
 	public class RemoveSubscription : SubscriptionPluginBase
 	{
-		public RemoveSubscription(string configJson = null)
-			: base(configJson) { }
+		public RemoveSubscription(string jsonConfig = null)
+			: base(jsonConfig) { }
 
 		/// <summary>
 		/// Executes the removal of a subscriber from the specified product.

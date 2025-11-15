@@ -13,7 +13,13 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 		[JsonPropertyName("accountCode")]
 		public string AccountCode { get; set; }
 
-		[JsonPropertyName("apiKey")]
-		public string ApiKey { get; set; }
+		[JsonPropertyName("username")]
+		public string Username { get; set; }
+
+		[JsonPropertyName("password")]
+		public string Password { get; set; }
+
+		[JsonPropertyName("ignoreSslErrors")]
+		public bool IgnoreSslErrors { get; set; }
 	}
 }

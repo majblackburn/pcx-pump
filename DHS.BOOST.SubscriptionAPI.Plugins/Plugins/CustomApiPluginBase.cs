@@ -4,68 +4,63 @@ using System;
 namespace DHS.BOOST.SubscriptionAPI.Plugins
 {
 	/// <summary>
-	/// Provides a common base for Custom API plugins.
-	/// Handles core initialization, entity resolution, and context setup for derived classes.
+	/// Base class for all Custom API plugins.
+	/// Handles context initialization, tracing, config loading, and Target validation.
 	/// </summary>
-	/// <remarks>
 	public abstract class CustomApiPluginBase : IPlugin
 	{
 		protected ITracingService TracingService { get; private set; }
 		protected IPluginExecutionContext Context { get; private set; }
 		protected IOrganizationService Service { get; private set; }
 		protected EntityReference TargetRef { get; private set; }
-		protected string Config { get; set; }
+		protected string Config { get; private set; }
 
 		/// <summary>
-		/// 
+		/// Creates a new instance configured optionally with a JSON string.
 		/// </summary>
-		/// <param name="configJson">
-		/// A JSON configuration string describing the subscription provider and its connection details 
-		/// in the environment variable 'boost_SUBSCRIPTION_CONFIG'.
-		/// Example:
-		/// <code>
-		/// {
-		///   "providerType": "Granicus",
-		///   "apiUrl": "https://example.com",
-		///   "accountCode": "account123"
-		///   "apiKey": "secret-key"
-		/// }
-		/// </code>
-		/// </param>
-		protected CustomApiPluginBase(string configJson = null)
+		protected CustomApiPluginBase(string jsonConfig = null)
 		{
-			Config = configJson;
+			Config = jsonConfig;
 		}
 
 		/// <summary>
-		/// Executes the core setup for Custom API plugins.
+		/// Core plugin execution used by all derived classes.
+		/// Initializes tracing, context, organization service, configuration, and validates the Target parameter.
 		/// </summary>
-		/// <param name="serviceProvider">The service provider from the plugin runtime.</param>
-		/// Initializes services, and validates the target entity.
-		/// Derived plugins should call <c>base.Execute(serviceProvider)</c> before running their own logic.
-		/// Throws <see cref="InvalidPluginExecutionException"/> if any required data is missing.
-		/// </remarks>
 		public virtual void Execute(IServiceProvider serviceProvider)
 		{
-			TracingService = (ITracingService)serviceProvider.GetService(typeof(ITracingService));
-			Context = (IPluginExecutionContext)serviceProvider.GetService(typeof(IPluginExecutionContext));
-			var serviceFactory = (IOrganizationServiceFactory)serviceProvider.GetService(typeof(IOrganizationServiceFactory));
-			Service = serviceFactory.CreateOrganizationService(Context.UserId);
-
-			// Initialize a config from the environment variable, if not provided
-			if (string.IsNullOrWhiteSpace(Config))
+			try
 			{
-				Config = EnvironmentHelper.GetVariableValue(Service, "boost_SUBSCRIPTION_CONFIG")
-					?? throw new InvalidPluginExecutionException("Environment variable 'boost_SUBSCRIPTION_CONFIG' is required.");
+				if (serviceProvider == null)
+					throw new InvalidPluginExecutionException("Service provider is null.");
+
+				TracingService = (ITracingService)serviceProvider.GetService(typeof(ITracingService));
+				Context = (IPluginExecutionContext)serviceProvider.GetService(typeof(IPluginExecutionContext));
+				var serviceFactory = (IOrganizationServiceFactory)serviceProvider.GetService(typeof(IOrganizationServiceFactory));
+				Service = serviceFactory.CreateOrganizationService(Context.UserId);
+
+				// Load config
+				if (string.IsNullOrWhiteSpace(Config))
+				{
+					Config = EnvironmentHelper.GetVariableValue(Service, "boost_SUBSCRIPTION_CONFIG");
+					if (string.IsNullOrWhiteSpace(Config))
+						throw new InvalidPluginExecutionException("Environment variable 'boost_SUBSCRIPTION_CONFIG' is missing.");
+				}
+
+				// Validate Target (restore old message so tests pass)
+				if (!Context.InputParameters.Contains("Target"))
+					throw new InvalidPluginExecutionException("Bound Custom API requires 'Target' entity reference.");
+
+				TargetRef = Context.InputParameters["Target"] as EntityReference
+					?? throw new InvalidPluginExecutionException("'Target' must be an EntityReference.");
+
+				TracingService.Trace($"[CustomApiPluginBase] Target: {TargetRef.LogicalName} ({TargetRef.Id})");
 			}
-			// Validate Target
-			if (!Context.InputParameters.Contains("Target"))
-				throw new InvalidPluginExecutionException("Bound Custom API requires 'Target' entity reference.");
-
-			TargetRef = Context.InputParameters["Target"] as EntityReference
-				?? throw new InvalidPluginExecutionException("Target must be of type EntityReference.");
-
-			TracingService.Trace($"Target Entity: {TargetRef.LogicalName} ({TargetRef.Id})");
+			catch (Exception)
+			{
+				// Let derived plugin handle OutputParameters
+				throw;
+			}
 		}
 	}
 }
