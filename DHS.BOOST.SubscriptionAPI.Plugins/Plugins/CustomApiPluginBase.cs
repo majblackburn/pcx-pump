@@ -11,7 +11,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 	{
 		protected ITracingService TracingService { get; private set; }
 		protected IPluginExecutionContext Context { get; private set; }
-		protected IOrganizationService Service { get; private set; }
+		protected IOrganizationService OrganizationService { get; private set; }
 		protected EntityReference TargetRef { get; private set; }
 		protected string Config { get; private set; }
 
@@ -37,12 +37,12 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 				TracingService = (ITracingService)serviceProvider.GetService(typeof(ITracingService));
 				Context = (IPluginExecutionContext)serviceProvider.GetService(typeof(IPluginExecutionContext));
 				var serviceFactory = (IOrganizationServiceFactory)serviceProvider.GetService(typeof(IOrganizationServiceFactory));
-				Service = serviceFactory.CreateOrganizationService(Context.UserId);
+				OrganizationService = serviceFactory.CreateOrganizationService(Context.UserId);
 
-				// Load config
+				// Load config from environment variable if not provided
 				if (string.IsNullOrWhiteSpace(Config))
 				{
-					Config = EnvironmentHelper.GetVariableValue(Service, "boost_SUBSCRIPTION_CONFIG");
+					Config = EnvironmentHelper.GetVariableValue(OrganizationService, "boost_SUBSCRIPTION_CONFIG");
 					if (string.IsNullOrWhiteSpace(Config))
 						throw new InvalidPluginExecutionException("Environment variable 'boost_SUBSCRIPTION_CONFIG' is missing.");
 				}
@@ -54,7 +54,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 				TargetRef = Context.InputParameters["Target"] as EntityReference
 					?? throw new InvalidPluginExecutionException("'Target' must be an EntityReference.");
 
-				TracingService.Trace($"[CustomApiPluginBase] Target: {TargetRef.LogicalName} ({TargetRef.Id})");
+				TracingService.Trace("[CustomApiPluginBase] Target: {0} ({1})", TargetRef.LogicalName, TargetRef.Id);
 			}
 			catch (Exception)
 			{

@@ -32,7 +32,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 			{
 				base.Execute(serviceProvider);
 
-				TracingService.Trace("CheckSubscriber: SubscriberId={0}, ProductId={1}", SubscriberId, ProductId);
+				TracingService.Trace("[CheckSubscription] SubscriberId={0}, ProductId={1}", SubscriberId, ProductId);
 
 				isSubscribed = SubscriptionService.CheckSubscription(SubscriberId, ProductId);
 
@@ -43,13 +43,13 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 			catch (Exception ex)
 			{
 				message = $"Error checking subscriber: {ex.Message}";
-				TracingService.Trace("CheckSubscriber exception: {0}", ex);
+				TracingService.Trace("[CheckSubscription] Exception: {0}", ex);
 			}
 			finally
 			{
 				Context.OutputParameters["isSubscribed"] = isSubscribed;
 				Context.OutputParameters["message"] = message;
-				TracingService.Trace("CheckSubscriber completed: isSubscribed={0}, message={1}", isSubscribed, message);
+				TracingService.Trace("[CheckSubscription] Completed: isSubscribed={0}, message={1}", isSubscribed, message);
 			}
 		}
 	}

@@ -26,12 +26,12 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 			// Only create SubscriptionService if it hasn't been injected
 			if (SubscriptionService == null)
 			{
-				var factory = new SubscriptionServiceFactory(Service);
+				var factory = new SubscriptionServiceFactory(OrganizationService);
 				SubscriptionService = factory.Create(Config)
 					?? throw new InvalidPluginExecutionException("Subscription service provider could not be created.");
 			}
 
-			TracingService.Trace($"[SubscriptionPluginBase] Provider: {SubscriptionService.GetType().Name}");
+			TracingService.Trace("[SubscriptionPluginBase] Provider: {0}", SubscriptionService.GetType().Name);
 
 			RetrieveSubscriptionRecord(TargetRef);
 		}
@@ -67,7 +67,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 			productLink.Columns = new ColumnSet("boost_name");
 			productLink.EntityAlias = "product";
 
-			var subscription = Service.RetrieveMultiple(query)?.Entities.FirstOrDefault();
+			var subscription = OrganizationService.RetrieveMultiple(query)?.Entities.FirstOrDefault();
 			if (subscription == null)
 				throw new InvalidPluginExecutionException("Subscription record not found.");
 
@@ -81,7 +81,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 			if (string.IsNullOrWhiteSpace(ProductName))
 				throw new InvalidPluginExecutionException("Product name not found.");
 
-			TracingService.Trace($"[SubscriptionPluginBase] SubscriberId={SubscriberId}, ProductId={ProductId}, ProductName={ProductName}");
+			TracingService.Trace("[SubscriptionPluginBase] SubscriberId={0}, ProductId={ProductId}, ProductName={1}", SubscriberId, ProductName);
 		}
 
 #if DEBUG

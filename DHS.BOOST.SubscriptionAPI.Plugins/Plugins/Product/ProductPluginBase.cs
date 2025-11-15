@@ -24,12 +24,12 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 			// Only create ProductService if it hasn't been injected
 			if (ProductService == null)
 			{
-				var factory = new ProductServiceFactory(Service);
+				var factory = new ProductServiceFactory(OrganizationService);
 				ProductService = factory.Create(Config)
 					?? throw new InvalidPluginExecutionException("Product service provider could not be created.");
 			}
 
-			TracingService.Trace($"[ProductPluginBase] Provider: {ProductService.GetType().Name}");
+			TracingService.Trace("[ProductPluginBase] Provider: {0}", ProductService.GetType().Name);
 
 			RetrieveProductRecord(TargetRef);
 		}
@@ -46,18 +46,18 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 
 			TracingService.Trace("[ProductPluginBase] Retrieving product record...");
 
-			var product = Service.Retrieve(
+			var product = OrganizationService.Retrieve(
 				targetRef.LogicalName,
 				targetRef.Id,
-				new ColumnSet("boost_fullname", "boost_abbreviation"));
+				new ColumnSet("boost_name", "boost_fullname", "boost_abbreviation"));
 
 			if (product == null)
 				throw new InvalidPluginExecutionException("Product record not found.");
 
 			ProductId = product.Id.ToString();
-			ProductName = product.GetAttributeValue<string>("boost_fullname");
+			ProductName = product.GetAttributeValue<string>("boost_name") ?? "No name";
 
-			TracingService.Trace($"[ProductPluginBase] ProductId={ProductId}, Name={ProductName}");
+			TracingService.Trace("[ProductPluginBase] ProductId={0}, ProductName={1}", ProductId, ProductName);
 		}
 
 #if DEBUG
