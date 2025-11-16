@@ -42,7 +42,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 			}
 			catch (Exception ex)
 			{
-				message = $"Error checking subscriber: {ex.Message}";
+				message = $"Error checking subscription: {ex.Message}";
 				TracingService.Trace("[CheckSubscription] Exception: {0}", ex);
 			}
 			finally

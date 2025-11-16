@@ -16,7 +16,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 				s => s.AddSubscription(It.IsAny<string>(), It.IsAny<string>()))
 				.Returns(true);
 
-			plugin.SetSubscriptionServiceForTest(subscriptionServiceMock.Object);
+			plugin.SetServiceForTest(subscriptionServiceMock.Object);
 
 			var target = ArrangeSubscriptionEntity();
 			ExecutePlugin(plugin);
@@ -33,20 +33,20 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 			subscriptionServiceMock.Setup(s => s.AddSubscription(It.IsAny<string>(), It.IsAny<string>()))
 				.Throws(new Exception("boom"));
 
-			plugin.SetSubscriptionServiceForTest(subscriptionServiceMock.Object);
+			plugin.SetServiceForTest(subscriptionServiceMock.Object);
 
 			ArrangeSubscriptionEntity();
 			ExecutePlugin(plugin);
 
 			Assert.IsFalse((bool)PluginContextMock.Object.OutputParameters["success"]);
-			StringAssert.Contains((string)PluginContextMock.Object.OutputParameters["message"], "Error adding subscriber");
+			StringAssert.Contains((string)PluginContextMock.Object.OutputParameters["message"], "Error adding subscription");
 		}
 
 		[TestMethod]
 		public void AddSubscription_MissingTarget_WritesError()
 		{
 			var plugin = new AddSubscription("{\"providerType\":\"mock\"}");
-			plugin.SetSubscriptionServiceForTest(new Mock<ISubscriptionService>().Object);
+			plugin.SetServiceForTest(new Mock<ISubscriptionService>().Object);
 
 			// Do not set Target
 			ExecutePlugin(plugin);

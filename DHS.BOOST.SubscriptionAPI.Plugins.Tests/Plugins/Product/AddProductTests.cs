@@ -14,7 +14,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 			var productServiceMock = new Mock<IProductService>();
 			productServiceMock.Setup(p => p.AddProduct(It.IsAny<string>())).Returns(true);
 
-			plugin.SetProductServiceForTest(productServiceMock.Object);
+			plugin.SetServiceForTest(productServiceMock.Object);
 
 			var targetRef = ArrangeProductEntity();
 			ExecutePlugin(plugin);
@@ -30,7 +30,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 			var productServiceMock = new Mock<IProductService>();
 			productServiceMock.Setup(p => p.AddProduct(It.IsAny<string>())).Throws(new InvalidOperationException("boom"));
 
-			plugin.SetProductServiceForTest(productServiceMock.Object);
+			plugin.SetServiceForTest(productServiceMock.Object);
 
 			ArrangeProductEntity();
 			ExecutePlugin(plugin);
@@ -43,7 +43,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		public void AddProduct_MissingTarget_WritesError()
 		{
 			var plugin = new AddProduct("{\"providerType\":\"mock\"}");
-			plugin.SetProductServiceForTest(new Mock<IProductService>().Object);
+			plugin.SetServiceForTest(new Mock<IProductService>().Object);
 
 			// Do not set InputParameters["Target"]
 			ExecutePlugin(plugin);

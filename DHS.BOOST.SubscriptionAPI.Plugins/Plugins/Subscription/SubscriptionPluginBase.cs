@@ -81,14 +81,14 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 			if (string.IsNullOrWhiteSpace(ProductName))
 				throw new InvalidPluginExecutionException("Product name not found.");
 
-			TracingService.Trace("[SubscriptionPluginBase] SubscriberId={0}, ProductId={ProductId}, ProductName={1}", SubscriberId, ProductName);
+			TracingService.Trace("[SubscriptionPluginBase] SubscriberId={0}, ProductId={1}, ProductName={2}", SubscriberId, ProductId, ProductName);
 		}
 
 #if DEBUG
 		/// <summary>
 		/// Test-only setter for injecting a mocked SubscriptionService.
 		/// </summary>
-		public void SetSubscriptionServiceForTest(ISubscriptionService mock)
+		public void SetServiceForTest(ISubscriptionService mock)
 			=> SubscriptionService = mock;
 #endif
 

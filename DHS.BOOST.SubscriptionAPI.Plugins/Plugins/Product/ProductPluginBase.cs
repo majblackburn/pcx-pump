@@ -64,7 +64,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 		/// <summary>
 		/// Test-only setter for injecting a mocked ProductService.
 		/// </summary>
-		public void SetProductServiceForTest(IProductService mock)
+		public void SetServiceForTest(IProductService mock)
 			=> ProductService = mock;
 #endif
 
