@@ -16,7 +16,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 				s => s.RemoveSubscription(It.IsAny<string>(), It.IsAny<string>()))
 				.Returns(true);
 
-			plugin.SetSubscriptionServiceForTest(subscriptionServiceMock.Object);
+			plugin.SetServiceForTest(subscriptionServiceMock.Object);
 
 			ArrangeSubscriptionEntity();
 			ExecutePlugin(plugin);
@@ -33,13 +33,13 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 				s => s.RemoveSubscription(It.IsAny<string>(), It.IsAny<string>()))
 				.Throws(new Exception("kaboom"));
 
-			plugin.SetSubscriptionServiceForTest(subscriptionServiceMock.Object);
+			plugin.SetServiceForTest(subscriptionServiceMock.Object);
 
 			ArrangeSubscriptionEntity();
 			ExecutePlugin(plugin);
 
 			Assert.IsFalse((bool)PluginContextMock.Object.OutputParameters["success"]);
-			StringAssert.Contains((string)PluginContextMock.Object.OutputParameters["message"], "Error removing subscriber");
+			StringAssert.Contains((string)PluginContextMock.Object.OutputParameters["message"], "Error removing subscription");
 		}
 	}
 }

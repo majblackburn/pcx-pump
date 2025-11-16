@@ -37,12 +37,12 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 				success = SubscriptionService.RemoveSubscription(SubscriberId, ProductId);
 
 				message = success
-					? $"Subscriber '{SubscriberId}' has been successfully removed from product '{ProductId}'."
+					? $"Subscriber '{SubscriberId}' was successfully removed from product '{ProductId}'."
 					: $"No active subscription found for subscriber '{SubscriberId}' for product '{ProductId}'.";
 			}
 			catch (Exception ex)
 			{
-				message = $"Error removing subscriber: {ex.Message}";
+				message = $"Error removing subscription: {ex.Message}";
 				TracingService.Trace("[RemoveSubscription] Exception: {0}", ex);
 			}
 			finally

@@ -14,7 +14,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 			var productServiceMock = new Mock<IProductService>();
 			productServiceMock.Setup(p => p.RemoveProduct(It.IsAny<string>())).Returns(true);
 
-			plugin.SetProductServiceForTest(productServiceMock.Object);
+			plugin.SetServiceForTest(productServiceMock.Object);
 
 			ArrangeProductEntity();
 			ExecutePlugin(plugin);
@@ -29,7 +29,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 			var productServiceMock = new Mock<IProductService>();
 			productServiceMock.Setup(p => p.RemoveProduct(It.IsAny<string>())).Throws(new Exception());
 
-			plugin.SetProductServiceForTest(productServiceMock.Object);
+			plugin.SetServiceForTest(productServiceMock.Object);
 
 			ArrangeProductEntity();
 			ExecutePlugin(plugin);

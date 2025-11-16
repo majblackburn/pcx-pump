@@ -37,12 +37,12 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 				success = SubscriptionService.AddSubscription(SubscriberId, ProductId);
 
 				message = success
-					? $"Subscriber '{SubscriberId}' successfully added to product '{ProductId}'."
+					? $"Subscriber '{SubscriberId}' was successfully added to product '{ProductId}'."
 					: $"Provider failed to add subscriber '{SubscriberId}' to product '{ProductId}'.";
 			}
 			catch (Exception ex)
 			{
-				message = $"Error adding subscriber: {ex.Message}";
+				message = $"Error adding subscription: {ex.Message}";
 				TracingService.Trace("[AddSubscription] Exception: {0}", ex);
 			}
 			finally

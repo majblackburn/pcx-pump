@@ -37,7 +37,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 				success = ProductService.RemoveProduct(ProductId);
 
 				message = success
-					? $"Product '{ProductId}' has been successfully removed."
+					? $"Product '{ProductId}' was successfully removed."
 					: $"No product found.";
 			}
 			catch (Exception ex)

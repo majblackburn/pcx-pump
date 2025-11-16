@@ -37,7 +37,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 				success = ProductService.AddProduct(ProductId);
 
 				message = success
-					? $"Product '{ProductId}' successfully added."
+					? $"Product '{ProductId}' was successfully added."
 					: $"Provider failed to add product '{ProductId}'.";
 			}
 			catch (Exception ex)
