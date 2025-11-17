@@ -6,7 +6,7 @@ namespace SetDestrioApiStatusDate
 {
     /// <summary>
     /// Updates 'boost_distroapistatusdate' whenever 'boost_distroapistatus' changes,
-    /// but only for certain entities.
+    /// but only for certain entities. Update AllowedEntities to support more entities.
     /// </summary>
     public class SetDistroapiStatusDate : IPlugin
     {
