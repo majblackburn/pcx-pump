@@ -2,7 +2,7 @@
 using System.Linq;
 using Microsoft.Xrm.Sdk;
 
-namespace SetDestrioApiStatusDate
+namespace DHS.BOOST.D365.Plugins
 {
     /// <summary>
     /// Updates 'boost_distroapistatusdate' whenever 'boost_distroapistatus' changes,
