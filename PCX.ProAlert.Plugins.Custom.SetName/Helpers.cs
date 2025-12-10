@@ -2,6 +2,7 @@
 using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Messages;
 using Microsoft.Xrm.Sdk.Metadata;
+using Microsoft.Xrm.Sdk.Query;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -525,6 +526,41 @@ namespace DHS.BOOST.SetName
                 }
             }
             return response;
+        }
+
+        public static string GetEntityReferenceName(IOrganizationService service, string publisher, EntityReference lookupRef, ITracingService logger = null)
+        {
+            if (logger == null) logger = new DummyLogger();
+            logger.Trace("GetEntityReferenceName");
+            string refName = null;
+            string refNameField = null;
+
+            // lookupRef.Name will likely be null here on Create
+            if (lookupRef != null)
+            {
+                if (!string.IsNullOrEmpty(lookupRef.Name))
+                {
+                    refName = lookupRef.Name;
+                    return refName;
+                }
+                if (lookupRef.LogicalName.Contains(publisher))
+                {
+                    refNameField = publisher + "_name";
+                }
+                else if (lookupRef.LogicalName == "contact" || lookupRef.LogicalName == "systemuser" || lookupRef.LogicalName == "lead")
+                {
+                    refNameField = "fullname";
+                }
+                else
+                {
+                    refNameField = "name";
+                }
+                // Retrieve the name
+                var entityRef = service.Retrieve(lookupRef.LogicalName, lookupRef.Id, new ColumnSet(refNameField));
+                refName = entityRef.GetAttributeValue<string>(refNameField);
+                logger.Trace($"Retrieved name: {refName}");
+            }
+            return refName;
         }
     }
 }

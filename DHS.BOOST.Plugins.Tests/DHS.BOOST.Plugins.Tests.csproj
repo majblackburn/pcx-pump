@@ -119,6 +119,7 @@
     <Compile Include="SubscriptionMethodsTests.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="SetNameTests.cs" />
+    <Compile Include="SubscriptionTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="app.config" />
@@ -128,10 +129,6 @@
     <ProjectReference Include="..\DHS.BOOST.D365.Plugins\DHS.BOOST.D365.Plugins.csproj">
       <Project>{5d93f0ec-614c-497f-a17d-ad05bd8a0866}</Project>
       <Name>DHS.BOOST.D365.Plugins</Name>
-    </ProjectReference>
-    <ProjectReference Include="..\DHS.BOOST.Plugins\DHS.BOOST.Plugins.csproj">
-      <Project>{21f8d8fa-d224-49b4-bc56-e80854927993}</Project>
-      <Name>DHS.BOOST.Plugins</Name>
     </ProjectReference>
     <ProjectReference Include="..\PCX.ProAlert.Plugins.Custom.SetName\DHS.BOOST.SetName.csproj">
       <Project>{cd371658-171b-46f6-8d63-a8cb3da15365}</Project>

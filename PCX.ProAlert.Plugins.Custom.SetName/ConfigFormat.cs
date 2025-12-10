@@ -13,5 +13,7 @@ namespace DHS.BOOST.SetName
         public string Format { get; set; }
 
         public bool OverrideIfSet { get; set; }
+
+        public bool RequireAll { get; set; }
     }
 }

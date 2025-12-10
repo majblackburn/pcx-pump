@@ -15,6 +15,7 @@ namespace PCX.ProAlert.Plugins.Custom.SetName
     public class SetName : PluginBase
     {
         private readonly string _unsecureString;
+        private const string publisher = "boost";
 
         public SetName(string unsecureString)
         {
@@ -51,7 +52,7 @@ namespace PCX.ProAlert.Plugins.Custom.SetName
                 return;
             }
             else entity = entityAssubmitted;
-           
+
             if (context.Stage < 30)
             {
                 if (context.PreEntityImages?.Contains("Image") ?? false)
@@ -74,7 +75,8 @@ namespace PCX.ProAlert.Plugins.Custom.SetName
             }
 
             ConfigFormat config = null;
-            if (_unsecureString.Contains("{") && _unsecureString.Contains("}")) {  // crude check for json format
+            if (_unsecureString.Contains("{") && _unsecureString.Contains("}"))
+            {  // crude check for json format
                 config = new JavaScriptSerializer().Deserialize<ConfigFormat>(_unsecureString);
             }
 
@@ -91,10 +93,10 @@ namespace PCX.ProAlert.Plugins.Custom.SetName
             else if (config != null)
             {
                 var format = config.Format;
-                
+
                 var tokenRegex = new Regex(@"\{(?<key>[^\{\}]+)\}", RegexOptions.Compiled); //new Regex(@"{.*?)\}");
                 var keys = tokenRegex.Matches(format);//.Select(m => m.Groups["key"].Value).Distinct();
-            
+
                 logger.Trace("iterating through keys");
                 var missingKeys = new List<string>();
                 foreach (Match match in keys)
@@ -106,7 +108,13 @@ namespace PCX.ProAlert.Plugins.Custom.SetName
                     {
                         logger.Trace($"Attribute {key} found on entity {entity.LogicalName} with type {attrType}");
                         string attrVal = AttributeHelperClass.GetAttributeValueBasedOnType(serviceSystemAccount, service, logger, entity, entity, attrType, key, true);
-                        if (string.IsNullOrEmpty(attrVal))
+
+                        // if entityreference name is empty, try to get the name. For some creation case, lookup id is available but name is not available yet
+                        if (attrType.ToLower().Equals("entityreference") && string.IsNullOrEmpty(attrVal))
+                        {
+                            attrVal = AttributeHelperClass.GetEntityReferenceName(service, publisher, entity.GetAttributeValue<EntityReference>(key), logger);
+                        }
+                        if (string.IsNullOrEmpty(attrVal) && config.RequireAll)
                         {
                             logger.Trace($"Value for {key} is null or empty");
                             missingKeys.Add(key);
@@ -114,17 +122,23 @@ namespace PCX.ProAlert.Plugins.Custom.SetName
                         format = format.Replace(match.Value, attrVal);
                         logger.Trace($"Replaced {match.Value} with {attrVal}, current string: {format}");
                     }
-                    else
+                    else if (config.RequireAll)
                     {
                         logger.Trace($"Attribute {key} not found on entity {entity.LogicalName}");
                         missingKeys.Add(key);
+                    }
+                    else
+                    {
+                        format = format.Replace(match.Value, string.Empty);
+                        logger.Trace($"Attribute {key} not found on entity {entity.LogicalName}, replacing with empty string, current string: {format}");
                     }
                 }
                 if (missingKeys.Any())
                 {
                     logger.Trace("missing keys detected, not updating");
                     return;
-                }else 
+                }
+                else
                     concatenatedName = format;
 
                 if (!string.IsNullOrWhiteSpace(config?.TargetFieldName))
@@ -141,11 +155,11 @@ namespace PCX.ProAlert.Plugins.Custom.SetName
                     primaryEntityNameAttribute = GetEntityPrimaryName(service, context.PrimaryEntityName);
                 }
 
-                if (entityAssubmitted.Contains(primaryEntityNameAttribute) 
+                if (entityAssubmitted.Contains(primaryEntityNameAttribute)
                     && !(config?.OverrideIfSet ?? false))// not overriding existing name unless specified in config
                 {
                     logger.Trace($"We are setting the field {primaryEntityNameAttribute}, so we will not calculate it");
-                    return ;
+                    return;
                 }
                 if (context.Stage > 30 || context.Mode == 1)// postoperation or asynchronous
                 {
@@ -170,7 +184,7 @@ namespace PCX.ProAlert.Plugins.Custom.SetName
         {
             List<string> nameValuesToBeConcatinated = new List<string>();
             string[] concatenationFields = _unsecureString.Split(',');
-            bool noSpace = false;           
+            bool noSpace = false;
 
             logger.Trace("Starting Concatenation");
 
@@ -208,7 +222,7 @@ namespace PCX.ProAlert.Plugins.Custom.SetName
             }
 
             string separator = noSpace ? "-" : " - ";
-            
+
             concatenatedName = string.Join(separator, nameValuesToBeConcatinated);
 
             logger.Trace("Ending of TryConcatenate");

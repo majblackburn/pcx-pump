@@ -126,8 +126,8 @@ namespace DHS.BOOST.D365.Plugins
         private void HandleUpdate(IPluginExecutionContext context, IOrganizationService service, ITracingService tracing, Entity postImage, Entity preImage)
         {
             tracing.Trace("Subscription::HandleUpdate()");
-            
-            if (IsDisabled(context,service, tracing, preImage))
+
+            if (IsDisabled(context, service, tracing, preImage))
             {
                 SubscriptionIsDisabled(context, service, tracing);
             }
@@ -136,19 +136,30 @@ namespace DHS.BOOST.D365.Plugins
                 SubscriptionIsEnabled(context, service, tracing);
             }
 
+            if (IsCustomStatusChangedToActive(context, service, tracing, postImage))
+            {
+                SubscriptionMethods.ActiveSubscriptionId(postImage.Id, service, tracing);
+                tracing.Trace("Custom status changed to Active.");
+            }
+            else
+            {
+                SubscriptionMethods.DisableSubscriptionId(postImage.Id, service, tracing);
+                tracing.Trace("Custom status changed to InActive.");
+            }
             //todo: update subscription if isFlag is changed for subscription?
         }
 
         private void SubscriptionIsDisabled(IPluginExecutionContext context, IOrganizationService service, ITracingService tracing)
         {
             tracing.Trace("DisableSubscription()");
-            
+
             Entity curSubscription = (Entity)context.InputParameters["Target"];
             curSubscription["boost_actualenddate"] = DateTime.UtcNow;
             tracing.Trace("Set boost_actualenddate to {0}", curSubscription["boost_actualenddate"]);
         }
         private void SubscriptionIsEnabled(IPluginExecutionContext context, IOrganizationService service, ITracingService tracing)
         {
+            //todo: reject this action on UI, so no need to handle here
             tracing.Trace("EnableSubscription()");
             Entity curSubscription = (Entity)context.InputParameters["Target"];
             curSubscription["boost_actualenddate"] = null;
@@ -175,6 +186,22 @@ namespace DHS.BOOST.D365.Plugins
         private void HandleDelete(IPluginExecutionContext context, IOrganizationService service, ITracingService tracing, Entity preImage)
         {
             tracing.Trace("HandleDelete(): Subscription Deletion is currently not supported!");
+        }
+        private bool IsCustomStatusChangedToActive(IPluginExecutionContext context, IOrganizationService service, ITracingService tracing, Entity postImage)
+        {
+            if (postImage == null) throw new ArgumentNullException(nameof(postImage));
+            bool post_state = AttributeHelperClass.SafeGetAttribute<bool>(postImage, "boost_customstatus");
+
+            if (post_state)
+            {
+                tracing.Trace("Subscription is changed to Active.");
+                return true;
+            }
+            else
+            {
+                tracing.Trace("Subscription is changed to InActive.");
+                return false;
+            }
         }
     }
 }
