@@ -14,6 +14,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 		protected IOrganizationService OrganizationService { get; private set; }
 		protected EntityReference TargetRef { get; private set; }
 		protected string Config { get; private set; }
+		protected ISubscriptionService SubscriptionService { get; private set; }
 
 		/// <summary>
 		/// Creates a new instance configured optionally with a JSON string.
@@ -55,6 +56,19 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 					?? throw new InvalidPluginExecutionException("'Target' must be an EntityReference.");
 
 				TracingService.Trace("[CustomApiPluginBase] Target: {0} ({1})", TargetRef.LogicalName, TargetRef.Id);
+
+				// Only create SubscriptionService if it hasn't been injected
+				if (SubscriptionService == null)
+				{
+					var factory = new SubscriptionServiceFactory(OrganizationService);
+					SubscriptionService = factory.Create(Config)
+						?? throw new InvalidPluginExecutionException("Subscription service provider could not be created.");
+				}
+
+				TracingService.Trace("[CustomApiPluginBase] Subscription Provider: {0}", SubscriptionService.GetType().Name);
+
+				// Execute derived class logic
+				InternalExecute();
 			}
 			catch (Exception)
 			{
@@ -62,5 +76,21 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 				throw;
 			}
 		}
+
+		/// <summary>
+		/// For derived classes to implement their specific logic.
+		/// </summary>
+		public virtual void InternalExecute()
+		{
+		}
+
+#if DEBUG
+		/// <summary>
+		/// Test-only setter for injecting a mocked SubscriptionService.
+		/// </summary>
+		public void SetServiceForTest(ISubscriptionService mock)
+			=> SubscriptionService = mock;
+#endif
+
 	}
 }

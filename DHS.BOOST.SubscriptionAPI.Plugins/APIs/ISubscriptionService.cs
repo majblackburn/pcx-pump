@@ -1,10 +1,37 @@
 ﻿namespace DHS.BOOST.SubscriptionAPI
 {
 	/// <summary>
-	/// Defines generic operations for managing subscribers to products across different providers.
+	/// Defines generic operations for managing subscription across different providers.
 	/// </summary>
 	public interface ISubscriptionService
 	{
+		#region Product Management
+
+		/// <summary>
+		/// Creates a new product in the underlying system.
+		/// </summary>
+		/// <param name="productId">The unique code or identifier for the product.</param>
+		/// <returns><c>true</c> if the product was created successfully; otherwise, <c>false</c>.</returns>
+		bool AddProduct(string productId);
+
+		/// <summary>
+		/// Removes an existing product from the underlying system.
+		/// </summary>
+		/// <param name="productId">The unique code or identifier for the product.</param>
+		/// <returns><c>true</c> if the product was removed successfully; otherwise, <c>false</c>.</returns>
+		bool RemoveProduct(string productId);
+
+		/// <summary>
+		/// Checks whether a product with the specified code exists in the underlying system.
+		/// </summary>
+		/// <param name="productId">The unique code or identifier for the product.</param>
+		/// <returns><c>true</c> if the product exists; otherwise, <c>false</c>.</returns>
+		bool CheckProduct(string productId);
+
+		#endregion
+
+
+		#region Subscription Management
 		/// <summary>
 		/// Subscribes a specified subscriber to a product in the underlying system.
 		/// </summary>
@@ -37,5 +64,40 @@
 		/// otherwise, <see langword="false"/>.
 		/// </returns>
 		bool CheckSubscription(string subscriberId, string productId);
+
+		#endregion
+
+		#region Subscriber Management
+		/// <summary>
+		/// Add a subscriber to the underlying system.
+		/// </summary>
+		/// <param name="subscriberId">The unique identifier of the subscriber.</param>
+		/// <returns>
+		/// <see langword="true"/> if the subscriber was successfully created; 
+		/// otherwise, <see langword="false"/>.
+		/// </returns>
+		bool AddSubscriber(string subscriberId);
+
+		/// <summary>
+		/// Removes a subscriber from the underlying system.
+		/// </summary>
+		/// <param name="subscriberId">The unique identifier of the subscriber.</param>
+		/// <returns>
+		/// <see langword="true"/> if the subscriber was successfully removed; 
+		/// otherwise, <see langword="false"/>.
+		/// </returns>
+		bool RemoveSubscriber(string subscriberId);
+
+		/// <summary>
+		/// Checks whether a subscriber exists.
+		/// </summary>
+		/// <param name="subscriberId">The unique identifier of the subscriber.</param>
+		/// <returns>
+		/// <see langword="true"/> if the subscriber is subscribed to the product; 
+		/// otherwise, <see langword="false"/>.
+		/// </returns>
+		bool CheckSubscriber(string subscriberId);
+
+		#endregion
 	}
 }

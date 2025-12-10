@@ -10,12 +10,12 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		[TestMethod]
 		public void CheckSubscription_WhenSubscribed_SetsIsSubscribedTrue()
 		{
-			var plugin = new CheckSubscription("{\"providerType\":\"mock\"}");
 			var subscriptionServiceMock = new Mock<ISubscriptionService>();
 			subscriptionServiceMock.Setup(
 				s => s.CheckSubscription(It.IsAny<string>(), It.IsAny<string>()))
 				.Returns(true);
 
+			var plugin = new CheckSubscription(DefaultProvider);
 			plugin.SetServiceForTest(subscriptionServiceMock.Object);
 
 			ArrangeSubscriptionEntity();
@@ -27,12 +27,12 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		[TestMethod]
 		public void CheckSubscription_ServiceThrows_ErrorHandled()
 		{
-			var plugin = new CheckSubscription();
 			var subscriptionServiceMock = new Mock<ISubscriptionService>();
 			subscriptionServiceMock.Setup(
 				s => s.CheckSubscription(It.IsAny<string>(), It.IsAny<string>()))
 				.Throws(new Exception("timeout"));
 
+			var plugin = new CheckSubscription();
 			plugin.SetServiceForTest(subscriptionServiceMock.Object);
 
 			ArrangeSubscriptionEntity();

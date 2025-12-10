@@ -10,11 +10,13 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		[TestMethod]
 		public void RemoveProduct_HappyPath_SetsSuccessTrue()
 		{
-			var plugin = new RemoveProduct("{\"providerType\":\"mock\"}");
-			var productServiceMock = new Mock<IProductService>();
-			productServiceMock.Setup(p => p.RemoveProduct(It.IsAny<string>())).Returns(true);
+			var subscriptionServiceMock = new Mock<ISubscriptionService>();
+			subscriptionServiceMock.Setup(
+				p => p.RemoveProduct(It.IsAny<string>()))
+				.Returns(true);
 
-			plugin.SetServiceForTest(productServiceMock.Object);
+			var plugin = new RemoveProduct(DefaultProvider);
+			plugin.SetServiceForTest(subscriptionServiceMock.Object);
 
 			ArrangeProductEntity();
 			ExecutePlugin(plugin);
@@ -25,11 +27,13 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		[TestMethod]
 		public void RemoveProduct_ServiceThrows_ErrorHandled()
 		{
-			var plugin = new RemoveProduct("{\"providerType\":\"mock\"}");
-			var productServiceMock = new Mock<IProductService>();
-			productServiceMock.Setup(p => p.RemoveProduct(It.IsAny<string>())).Throws(new Exception());
+			var subscriptionServiceMock = new Mock<ISubscriptionService>();
+			subscriptionServiceMock.Setup(
+				p => p.RemoveProduct(It.IsAny<string>()))
+				.Throws(new Exception());
 
-			plugin.SetServiceForTest(productServiceMock.Object);
+			var plugin = new RemoveProduct(DefaultProvider);
+			plugin.SetServiceForTest(subscriptionServiceMock.Object);
 
 			ArrangeProductEntity();
 			ExecutePlugin(plugin);

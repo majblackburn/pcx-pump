@@ -34,7 +34,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 
 				TracingService.Trace("[CheckProduct] ProductId={0}, ProductName={1}", ProductId, ProductName);
 
-				doesExist = ProductService.CheckProduct(ProductId);
+				doesExist = SubscriptionService.CheckProduct(ProductId);
 
 				message = doesExist
 					? $"Product '{ProductId}' exists."

@@ -5,6 +5,9 @@ using System;
 
 public abstract class PluginTestBase
 {
+	protected const string DefaultProvider = "{\"providerType\":\"mock\"}";
+	protected const string InvalidJsonProvider = "{";
+
 	protected Mock<IServiceProvider> ServiceProviderMock;
 	protected Mock<IOrganizationServiceFactory> ServiceFactoryMock;
 	protected Mock<IOrganizationService> OrgServiceMock;

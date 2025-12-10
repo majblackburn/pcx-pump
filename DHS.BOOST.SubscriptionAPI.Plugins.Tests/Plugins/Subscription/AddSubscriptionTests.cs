@@ -10,12 +10,12 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		[TestMethod]
 		public void AddSubscription_HappyPath_SetsSuccessTrue()
 		{
-			var plugin = new AddSubscription("{\"providerType\":\"mock\"}");
 			var subscriptionServiceMock = new Mock<ISubscriptionService>();
 			subscriptionServiceMock.Setup(
 				s => s.AddSubscription(It.IsAny<string>(), It.IsAny<string>()))
 				.Returns(true);
 
+			var plugin = new AddSubscription(DefaultProvider);
 			plugin.SetServiceForTest(subscriptionServiceMock.Object);
 
 			var target = ArrangeSubscriptionEntity();
@@ -28,11 +28,12 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		[TestMethod]
 		public void AddSubscription_ServiceThrows_ErrorHandled()
 		{
-			var plugin = new AddSubscription("{\"providerType\":\"mock\"}");
 			var subscriptionServiceMock = new Mock<ISubscriptionService>();
-			subscriptionServiceMock.Setup(s => s.AddSubscription(It.IsAny<string>(), It.IsAny<string>()))
+			subscriptionServiceMock.Setup(
+				s => s.AddSubscription(It.IsAny<string>(), It.IsAny<string>()))
 				.Throws(new Exception("boom"));
 
+			var plugin = new AddSubscription(DefaultProvider);
 			plugin.SetServiceForTest(subscriptionServiceMock.Object);
 
 			ArrangeSubscriptionEntity();
@@ -45,7 +46,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		[TestMethod]
 		public void AddSubscription_MissingTarget_WritesError()
 		{
-			var plugin = new AddSubscription("{\"providerType\":\"mock\"}");
+			var plugin = new AddSubscription(DefaultProvider);
 			plugin.SetServiceForTest(new Mock<ISubscriptionService>().Object);
 
 			// Do not set Target
@@ -58,7 +59,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		[TestMethod]
 		public void AddSubscription_InvalidJsonConfig_Handled()
 		{
-			var plugin = new AddSubscription("{"); // invalid JSON
+			var plugin = new AddSubscription(InvalidJsonProvider);
 
 			ArrangeSubscriptionEntity();
 			ExecutePlugin(plugin);

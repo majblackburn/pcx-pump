@@ -4,7 +4,7 @@ using System.Xml.Serialization;
 namespace DHS.BOOST.SubscriptionAPI.Granicus
 {
 	/// <summary>
-	/// Represents a Granicus topic entity used to define subscription content and configuration settings.
+	/// Represents a Granicus topic entity.
 	/// </summary>
 	/// <remarks>
 	/// This class maps to the XML structure expected by the Granicus API when creating or updating a topic.

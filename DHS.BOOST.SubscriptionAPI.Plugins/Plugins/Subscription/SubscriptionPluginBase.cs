@@ -1,6 +1,5 @@
 ﻿using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Query;
-using System;
 using System.Linq;
 
 namespace DHS.BOOST.SubscriptionAPI.Plugins
@@ -11,7 +10,6 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 	/// </summary>
 	public abstract class SubscriptionPluginBase : CustomApiPluginBase
 	{
-		protected ISubscriptionService SubscriptionService { get; private set; }
 		protected string SubscriberId { get; private set; }
 		protected string ProductId { get; private set; }
 		protected string ProductName { get; private set; }
@@ -19,20 +17,8 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 		protected SubscriptionPluginBase(string jsonConfig = null)
 			: base(jsonConfig) { }
 
-		public override void Execute(IServiceProvider serviceProvider)
+		public override void InternalExecute()
 		{
-			base.Execute(serviceProvider);
-
-			// Only create SubscriptionService if it hasn't been injected
-			if (SubscriptionService == null)
-			{
-				var factory = new SubscriptionServiceFactory(OrganizationService);
-				SubscriptionService = factory.Create(Config)
-					?? throw new InvalidPluginExecutionException("Subscription service provider could not be created.");
-			}
-
-			TracingService.Trace("[SubscriptionPluginBase] Provider: {0}", SubscriptionService.GetType().Name);
-
 			RetrieveSubscriptionRecord(TargetRef);
 		}
 
@@ -83,14 +69,5 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 
 			TracingService.Trace("[SubscriptionPluginBase] SubscriberId={0}, ProductId={1}, ProductName={2}", SubscriberId, ProductId, ProductName);
 		}
-
-#if DEBUG
-		/// <summary>
-		/// Test-only setter for injecting a mocked SubscriptionService.
-		/// </summary>
-		public void SetServiceForTest(ISubscriptionService mock)
-			=> SubscriptionService = mock;
-#endif
-
 	}
 }

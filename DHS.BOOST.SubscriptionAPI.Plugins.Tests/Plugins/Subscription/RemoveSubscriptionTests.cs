@@ -10,12 +10,12 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		[TestMethod]
 		public void RemoveSubscription_HappyPath_SetsSuccessTrue()
 		{
-			var plugin = new RemoveSubscription("{\"providerType\":\"mock\"}");
 			var subscriptionServiceMock = new Mock<ISubscriptionService>();
 			subscriptionServiceMock.Setup(
 				s => s.RemoveSubscription(It.IsAny<string>(), It.IsAny<string>()))
 				.Returns(true);
 
+			var plugin = new RemoveSubscription(DefaultProvider);
 			plugin.SetServiceForTest(subscriptionServiceMock.Object);
 
 			ArrangeSubscriptionEntity();
@@ -27,12 +27,12 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		[TestMethod]
 		public void RemoveSubscription_ServiceThrows_ErrorHandled()
 		{
-			var plugin = new RemoveSubscription();
 			var subscriptionServiceMock = new Mock<ISubscriptionService>();
 			subscriptionServiceMock.Setup(
 				s => s.RemoveSubscription(It.IsAny<string>(), It.IsAny<string>()))
 				.Throws(new Exception("kaboom"));
 
+			var plugin = new RemoveSubscription();
 			plugin.SetServiceForTest(subscriptionServiceMock.Object);
 
 			ArrangeSubscriptionEntity();

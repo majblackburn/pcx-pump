@@ -37,8 +37,8 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 				isSubscribed = SubscriptionService.CheckSubscription(SubscriberId, ProductId);
 
 				message = isSubscribed
-					? $"Subscriber '{SubscriberId}' is subscribed to product '{ProductId}'."
-					: $"Subscriber '{SubscriberId}' is not subscribed to product '{ProductId}'.";
+					? $"Subscriber '{SubscriberId}' subscribed to product '{ProductId}'."
+					: $"Subscriber '{SubscriberId}' does not subscribed to product '{ProductId}'.";
 			}
 			catch (Exception ex)
 			{

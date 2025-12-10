@@ -10,27 +10,14 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 	/// </summary>
 	public abstract class ProductPluginBase : CustomApiPluginBase
 	{
-		protected IProductService ProductService { get; private set; }
 		protected string ProductId { get; private set; }
 		protected string ProductName { get; private set; }
 
 		protected ProductPluginBase(string jsonConfig = null)
 			: base(jsonConfig) { }
 
-		public override void Execute(IServiceProvider serviceProvider)
+		public override void InternalExecute()
 		{
-			base.Execute(serviceProvider);
-
-			// Only create ProductService if it hasn't been injected
-			if (ProductService == null)
-			{
-				var factory = new ProductServiceFactory(OrganizationService);
-				ProductService = factory.Create(Config)
-					?? throw new InvalidPluginExecutionException("Product service provider could not be created.");
-			}
-
-			TracingService.Trace("[ProductPluginBase] Provider: {0}", ProductService.GetType().Name);
-
 			RetrieveProductRecord(TargetRef);
 		}
 
@@ -49,24 +36,13 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 			var product = OrganizationService.Retrieve(
 				targetRef.LogicalName,
 				targetRef.Id,
-				new ColumnSet("boost_name", "boost_fullname", "boost_abbreviation"));
-
-			if (product == null)
-				throw new InvalidPluginExecutionException("Product record not found.");
+				new ColumnSet("boost_name", "boost_fullname", "boost_abbreviation")) 
+				?? throw new InvalidPluginExecutionException("Product record not found.");
 
 			ProductId = product.Id.ToString();
 			ProductName = product.GetAttributeValue<string>("boost_name") ?? "No name";
 
 			TracingService.Trace("[ProductPluginBase] ProductId={0}, ProductName={1}", ProductId, ProductName);
 		}
-
-#if DEBUG
-		/// <summary>
-		/// Test-only setter for injecting a mocked ProductService.
-		/// </summary>
-		public void SetServiceForTest(IProductService mock)
-			=> ProductService = mock;
-#endif
-
 	}
 }

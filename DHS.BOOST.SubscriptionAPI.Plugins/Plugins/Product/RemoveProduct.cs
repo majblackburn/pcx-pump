@@ -34,7 +34,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 
 				TracingService.Trace("[RemoveProduct] ProductId={0}, ProductName={1}", ProductId, ProductName);
 
-				success = ProductService.RemoveProduct(ProductId);
+				success = SubscriptionService.RemoveProduct(ProductId);
 
 				message = success
 					? $"Product '{ProductId}' was successfully removed."

@@ -1,0 +1,13 @@
+﻿<?xml version='1.0' encoding='UTF-8'?>
+<subscriber>
+    <digest-for type='integer'>0</digest-for>
+    <id type='integer'>10020</id>
+    <lock-version type='integer'>0</lock-version>
+    <email>EMAIL@ADDRESS</email>
+    <to-param>aGVkZGRzc2xsb0Bmb29iYWRzZHJkLmNvbQh1</to-param>
+    <link rel="self" href="/api/account/ACCOUNT_CODE/subscribers/aGVkZGRzc2xsb0Bmb29iYWRzZHJkLmNvbQh1" />
+    <link rel="categories" href="/api/account/ACCOUNT_CODE/subscribers/aGVkZGRzc2xsb0Bmb29iYWRzZHJkLmNvbQh1/categories" />
+    <link rel="topics" href="/api/account/ACCOUNT_CODE/subscribers/aGVkZGRzc2xsb0Bmb29iYWRzZHJkLmNvbQh1/topics" />
+    <link rel="questions" href="/api/account/ACCOUNT_CODE/subscribers/aGVkZGRzc2xsb0Bmb29iYWRzZHJkLmNvbQh1/questions" />
+    <link rel="responses" href="/api/account/ACCOUNT_CODE/subscribers/aGVkZGRzc2xsb0Bmb29iYWRzZHJkLmNvbQh1/responses" />
+</subscriber>

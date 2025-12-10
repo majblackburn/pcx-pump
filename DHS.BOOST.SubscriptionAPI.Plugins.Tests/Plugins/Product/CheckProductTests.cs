@@ -10,11 +10,13 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		[TestMethod]
 		public void CheckProduct_WhenExists_SetsDoesExistTrue()
 		{
-			var plugin = new CheckProduct("{\"providerType\":\"mock\"}");
-			var productServiceMock = new Mock<IProductService>();
-			productServiceMock.Setup(p => p.CheckProduct(It.IsAny<string>())).Returns(true);
+			var subscriptionServiceMock = new Mock<ISubscriptionService>();
+			subscriptionServiceMock.Setup(
+				p => p.CheckProduct(It.IsAny<string>()))
+				.Returns(true);
 
-			plugin.SetServiceForTest(productServiceMock.Object);
+			var plugin = new CheckProduct(DefaultProvider);
+			plugin.SetServiceForTest(subscriptionServiceMock.Object);
 
 			var targetRef = ArrangeProductEntity();
 			ExecutePlugin(plugin);
@@ -26,11 +28,13 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		[TestMethod]
 		public void CheckProduct_ServiceThrows_SetsErrorMessage()
 		{
-			var plugin = new CheckProduct("{\"providerType\":\"mock\"}");
-			var productServiceMock = new Mock<IProductService>();
-			productServiceMock.Setup(p => p.CheckProduct(It.IsAny<string>())).Throws(new TimeoutException());
+			var subscriptionServiceMock = new Mock<ISubscriptionService>();
+			subscriptionServiceMock.Setup(
+				p => p.CheckProduct(It.IsAny<string>()))
+				.Throws(new TimeoutException());
 
-			plugin.SetServiceForTest(productServiceMock.Object);
+			var plugin = new CheckProduct(DefaultProvider);
+			plugin.SetServiceForTest(subscriptionServiceMock.Object);
 
 			ArrangeProductEntity();
 			ExecutePlugin(plugin);

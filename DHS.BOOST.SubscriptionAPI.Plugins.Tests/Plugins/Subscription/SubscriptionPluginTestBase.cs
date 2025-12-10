@@ -24,7 +24,6 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 				Id = id
 			};
 
-
 			subscription["boost_emailaddressid"] = emailRef;
 			subscription["email.boost_emailaddress"] = new AliasedValue("email", "boost_emailaddress", subscriberEmail);
 

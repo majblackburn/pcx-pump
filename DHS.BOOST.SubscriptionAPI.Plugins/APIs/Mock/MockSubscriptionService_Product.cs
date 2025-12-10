@@ -1,12 +1,7 @@
 ﻿namespace DHS.BOOST.SubscriptionAPI.Mock
 {
-	/// <summary>
-	/// Implements <see cref="IProductService"/> for Mock API.
-	/// </summary>
-	public class MockProductService : IProductService
+	public partial class MockSubscriptionService : ISubscriptionService
 	{
-		public MockProductService() { }
-
 		public bool AddProduct(string productId)
 		{
 			return true;

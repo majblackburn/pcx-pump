@@ -101,14 +101,17 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="APIs\Granicus\GranicusHelper.cs" />
-    <Compile Include="APIs\Granicus\GranicusSubscriptionService.cs" />
-    <Compile Include="APIs\Granicus\GranicusTopic.cs" />
-    <Compile Include="APIs\Granicus\GranicusServiceBase.cs" />
-    <Compile Include="APIs\Granicus\GranicusTopicService.cs" />
-    <Compile Include="APIs\IProductService.cs" />
+    <Compile Include="APIs\Granicus\GranicusSubscriptionService_Subscriber.cs" />
+    <Compile Include="APIs\Granicus\Model\GranicusSubscriber.cs" />
+    <Compile Include="APIs\Granicus\GranicusSubscriptionService_Subscription.cs" />
+    <Compile Include="APIs\Granicus\Model\GranicusSubscription.cs" />
+    <Compile Include="APIs\Granicus\Model\GranicusTopic.cs" />
+    <Compile Include="APIs\Granicus\GranicusSubscriptionServiceBase.cs" />
+    <Compile Include="APIs\Granicus\GranicusSubscriptionService_Topic.cs" />
     <Compile Include="APIs\ISubscriptionService.cs" />
-    <Compile Include="APIs\Mock\MockProductService.cs" />
-    <Compile Include="APIs\Mock\MockSubscriptionService.cs" />
+    <Compile Include="APIs\Mock\MockSubscriptionService_Product.cs" />
+    <Compile Include="APIs\Mock\MockSubscriptionService_Subscriber.cs" />
+    <Compile Include="APIs\Mock\MockSubscriptionService_Subscription.cs" />
     <Compile Include="Plugins\Product\ProductPluginBase.cs" />
     <Compile Include="Plugins\ProviderConfig.cs" />
     <Compile Include="Plugins\CustomApiPluginBase.cs" />
@@ -116,8 +119,11 @@
     <Compile Include="Plugins\Product\CheckProduct.cs" />
     <Compile Include="Plugins\Product\RemoveProduct.cs" />
     <Compile Include="Plugins\ProviderServiceFactoryBase.cs" />
-    <Compile Include="Plugins\Subscription\SubscriptionServiceFactory.cs" />
-    <Compile Include="Plugins\Product\ProductServiceFactory.cs" />
+    <Compile Include="Plugins\Subscriber\AddSubscriber.cs" />
+    <Compile Include="Plugins\Subscriber\CheckSubscriber.cs" />
+    <Compile Include="Plugins\Subscriber\RemoveSubscriber.cs" />
+    <Compile Include="Plugins\Subscriber\SubscriberPluginBase.cs" />
+    <Compile Include="Plugins\SubscriptionServiceFactory.cs" />
     <Compile Include="Utilities\EnvironmentHelper.cs" />
     <Compile Include="Plugins\Subscription\AddSubscription.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
@@ -131,9 +137,11 @@
     <None Include="packages.config" />
   </ItemGroup>
   <ItemGroup>
+    <Content Include="APIs\Granicus\Examples\GranicusSubscriber.xml" />
     <Content Include="APIs\Granicus\Examples\GranicusTopic.xml" />
     <Content Include="APIs\Granicus\Examples\GranicusTopicResponse.xml" />
   </ItemGroup>
+  <ItemGroup />
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <Import Project="..\packages\System.ValueTuple.4.6.1\build\net471\System.ValueTuple.targets" Condition="Exists('..\packages\System.ValueTuple.4.6.1\build\net471\System.ValueTuple.targets')" />
   <Target Name="EnsureNuGetPackageBuildImports" BeforeTargets="PrepareForBuild">

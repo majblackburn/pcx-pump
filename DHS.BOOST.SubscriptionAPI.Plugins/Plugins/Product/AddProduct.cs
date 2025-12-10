@@ -34,7 +34,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins
 
 				TracingService.Trace("[AddProduct] ProductId={0}, ProductName={1}", ProductId, ProductName);
 
-				success = ProductService.AddProduct(ProductId);
+				success = SubscriptionService.AddProduct(ProductId);
 
 				message = success
 					? $"Product '{ProductId}' was successfully added."

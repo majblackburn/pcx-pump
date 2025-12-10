@@ -10,11 +10,13 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		[TestMethod]
 		public void AddProduct_HappyPath_SetsSuccessTrue()
 		{
-			var plugin = new AddProduct("{\"providerType\":\"mock\"}");
-			var productServiceMock = new Mock<IProductService>();
-			productServiceMock.Setup(p => p.AddProduct(It.IsAny<string>())).Returns(true);
+			var subscriptionServiceMock = new Mock<ISubscriptionService>();
+			subscriptionServiceMock.Setup(
+				p => p.AddProduct(It.IsAny<string>()))
+				.Returns(true);
 
-			plugin.SetServiceForTest(productServiceMock.Object);
+			var plugin = new AddProduct(DefaultProvider);
+			plugin.SetServiceForTest(subscriptionServiceMock.Object);
 
 			var targetRef = ArrangeProductEntity();
 			ExecutePlugin(plugin);
@@ -26,11 +28,13 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		[TestMethod]
 		public void AddProduct_ProductServiceThrows_ErrorHandled()
 		{
-			var plugin = new AddProduct("{\"providerType\":\"mock\"}");
-			var productServiceMock = new Mock<IProductService>();
-			productServiceMock.Setup(p => p.AddProduct(It.IsAny<string>())).Throws(new InvalidOperationException("boom"));
+			var subscriptionServiceMock = new Mock<ISubscriptionService>();
+			subscriptionServiceMock.Setup(
+				p => p.AddProduct(It.IsAny<string>()))
+				.Throws(new InvalidOperationException("boom"));
 
-			plugin.SetServiceForTest(productServiceMock.Object);
+			var plugin = new AddProduct(DefaultProvider);
+			plugin.SetServiceForTest(subscriptionServiceMock.Object);
 
 			ArrangeProductEntity();
 			ExecutePlugin(plugin);
@@ -42,8 +46,8 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		[TestMethod]
 		public void AddProduct_MissingTarget_WritesError()
 		{
-			var plugin = new AddProduct("{\"providerType\":\"mock\"}");
-			plugin.SetServiceForTest(new Mock<IProductService>().Object);
+			var plugin = new AddProduct(DefaultProvider);
+			plugin.SetServiceForTest(new Mock<ISubscriptionService>().Object);
 
 			// Do not set InputParameters["Target"]
 			ExecutePlugin(plugin);
@@ -55,7 +59,7 @@ namespace DHS.BOOST.SubscriptionAPI.Plugins.Tests
 		[TestMethod]
 		public void AddProduct_InvalidJsonConfig_Handled()
 		{
-			var plugin = new AddProduct("{"); // invalid JSON
+			var plugin = new AddProduct(InvalidJsonProvider);
 
 			ArrangeProductEntity();
 			ExecutePlugin(plugin);
